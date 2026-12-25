@@ -364,4 +364,8 @@
     <string name="section_trending">Thịnh hành</string>
     <string name="yes_btn">Có</string>
     <string name="no_btn">Không</string>
+    <!-- The channel row on top of Subscriptions -->
+    <string name="mobile_channels_all">Tất cả</string>
+    <string name="mobile_channel_view">Xem kênh</string>
+    <string name="mobile_channel_new_videos">%1$s, có video mới</string>
 </resources>

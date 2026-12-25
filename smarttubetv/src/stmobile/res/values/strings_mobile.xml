@@ -476,4 +476,8 @@
     <string name="section_trending">Trending</string>
     <string name="yes_btn">Yes</string>
     <string name="no_btn">No</string>
+    <!-- The channel row on top of Subscriptions -->
+    <string name="mobile_channels_all">All</string>
+    <string name="mobile_channel_view">View channel</string>
+    <string name="mobile_channel_new_videos">%1$s, new videos</string>
 </resources>

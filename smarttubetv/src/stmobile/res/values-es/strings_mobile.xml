@@ -423,4 +423,8 @@
     <string name="mobile_about_share_text">NewTube, un cliente de YouTube para móviles basado en SmartTube: %1$s</string>
     <string name="sabr_vod_option">Preferir SABR aunque haya enlaces (experimental; próximo vídeo)</string>
     <string name="sabr_vod_stopped">Se ha detenido la reproducción SABR experimental. Pulsa reproducir para reintentar o desactiva SABR en Ajustes.</string>
+    <!-- The channel row on top of Subscriptions -->
+    <string name="mobile_channels_all">Todos</string>
+    <string name="mobile_channel_view">Ver canal</string>
+    <string name="mobile_channel_new_videos">%1$s, vídeos nuevos</string>
 </resources>

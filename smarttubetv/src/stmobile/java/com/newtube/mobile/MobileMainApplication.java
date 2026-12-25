@@ -943,6 +943,10 @@ public class MobileMainApplication extends MainApplication {
         // or the next repaint shows the previous user's feed.
         FeedCache.init(this);
         MediaServiceManager.instance().addAccountListener(account -> FeedCache.clear());
+        // The channel row of Subscriptions is as per-account as the feeds.
+        com.newtube.mobile.ui.common.SubscribedChannels.init(this);
+        MediaServiceManager.instance().addAccountListener(
+                account -> com.newtube.mobile.ui.common.SubscribedChannels.clear());
         // Channel avatars of the Home/Subscriptions cards (not per account: no clear on a switch).
         com.newtube.mobile.ui.common.ChannelAvatars.init(this);
 

@@ -19,6 +19,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.BrowseSection;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Playlist;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsItem;
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.SimpleMediaItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.errors.CategoryEmptyError;
@@ -1528,6 +1529,51 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         mBrowseProcessor.dispose();
     }
 
+    // NEWTUBE(channel-filter): Subscriptions narrowed to one channel. The section keeps its id and
+    // only its source changes, so paging, pull-to-refresh and errors work as for the whole feed.
+    private boolean mSubscriptionsFiltered;
+    /** The whole feed's fetch time and shelves, put back when the filter goes. */
+    @Nullable private Long mWholeFeedFetchedMs;
+    @Nullable private ShelfTail<VideoGroup> mWholeFeedTail;
+
+    /** Load {@code channel}'s videos into Subscriptions, which must be the current section. */
+    public void filterSubscriptions(Video channel) {
+        if (!isSubscriptionsSection()) {
+            return;
+        }
+        int id = MediaGroup.TYPE_SUBSCRIPTIONS;
+        disposeActions(); // before the shelves are set aside: a page of theirs may be under way
+        if (!mSubscriptionsFiltered) {
+            mSubscriptionsFiltered = true;
+            mWholeFeedFetchedMs = mSectionFetchTimeMs.get(id);
+            mWholeFeedTail = mShelfTails.remove(id);
+        }
+        mGridMapping.put(id, getContentService().getGroupObserve(
+                channel.mediaItem != null ? channel.mediaItem : SimpleMediaItem.from(channel)));
+        refresh(false);
+    }
+
+    /** The whole feed again. Loads nothing: the caller repaints the section and focuses it. */
+    public void clearSubscriptionsFilter() {
+        if (!mSubscriptionsFiltered) {
+            return;
+        }
+        int id = MediaGroup.TYPE_SUBSCRIPTIONS;
+        disposeActions(); // the channel's load must not land in the feed
+        mSubscriptionsFiltered = false;
+        mGridMapping.put(id, getContentService().getSubscriptionsObserve());
+        mSectionFetchTimeMs.remove(id);
+        mShelfTails.remove(id);
+        if (mWholeFeedFetchedMs != null) {
+            mSectionFetchTimeMs.put(id, mWholeFeedFetchedMs);
+        }
+        if (mWholeFeedTail != null) {
+            mShelfTails.put(id, mWholeFeedTail);
+        }
+        mWholeFeedFetchedMs = null;
+        mWholeFeedTail = null;
+    }
+
     private void updateChannelUploadsMultiGrid(Video item) {
         if (mCurrentSection == null) {
             return;
@@ -1741,6 +1787,9 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     public void onAccountChanged(Account account) {
         Log.d(TAG, "On account changed");
 
+        mWholeFeedFetchedMs = null;
+        mWholeFeedTail = null;
+        clearSubscriptionsFilter(); // NEWTUBE(channel-filter): a channel of the previous account
         mSectionFetchTimeMs.clear(); // feeds are per-account
         mShelfTails.clear(); // so are their shelves
         dropBootPrefetch("account-change");

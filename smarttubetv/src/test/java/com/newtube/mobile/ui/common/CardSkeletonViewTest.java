@@ -96,6 +96,27 @@ public class CardSkeletonViewTest {
         assertEquals(0, skeleton.getChildCount());
     }
 
+    @Test
+    public void theChannelRowPushesTheCardsDownByItsOwnHeight() {
+        CardSkeletonView plain = skeleton(R.layout.mobile_feed_skeleton, true);
+        CardSkeletonView skeleton = skeleton(R.layout.mobile_feed_skeleton, true);
+        skeleton.setChannelsShown(true);
+        layout(skeleton, plain.getWidth());
+        View channel = LayoutInflater.from(context)
+                .inflate(R.layout.item_subscribed_channel, new FrameLayout(context), false);
+        ((TextView) channel.findViewById(R.id.subscribed_channel_name)).setText("Channel");
+        layout(channel, channel.getLayoutParams().width);
+
+        assertEquals(plain.getHeight() + channel.getHeight(), skeleton.getHeight());
+        assertEquals(bounds(channel, R.id.subscribed_channel_avatar, 0), skeleton.channelBlocks().get(0).bounds);
+        assertTrue(plain.channelBlocks().isEmpty());
+
+        skeleton.setSpaceAbove(500); // the real row is up: only its room
+        layout(skeleton, plain.getWidth());
+        assertEquals(plain.getHeight() + 500, skeleton.getHeight());
+        assertTrue(skeleton.channelBlocks().isEmpty());
+    }
+
     /** The bars start at the text's left edge and stand on its lines, one under the other. */
     private static void assertOnText(RectF text, CardSkeletonView.Block... bars) {
         float above = text.top;

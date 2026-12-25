@@ -47,6 +47,11 @@ public class CardSkeletonView extends ShimmerLinearLayout {
     private final Paint mBlockPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** One card's blocks, from its cell's top-left corner. */
     private final List<Block> mBlocks = new ArrayList<>();
+    /** The channel row's blocks, from this view's content corner; empty without the row. */
+    private final List<Block> mChannelBlocks = new ArrayList<>();
+    private int mChannelsHeight;
+    private boolean mChannelsShown;
+    private int mSpaceAbove;
     private boolean mAvatarsShown;
     @Nullable private View mCard;
     private int mColumns = 1;
@@ -70,6 +75,23 @@ public class CardSkeletonView extends ShimmerLinearLayout {
     public void setAvatarsShown(boolean shown) {
         if (mAvatarsShown != shown) {
             mAvatarsShown = shown;
+            requestLayout();
+        }
+    }
+
+    /** Whether the row of subscribed channels will stand above the cards. */
+    public void setChannelsShown(boolean shown) {
+        if (mChannelsShown != shown || mSpaceAbove != 0) {
+            mChannelsShown = shown;
+            mSpaceAbove = 0;
+            requestLayout();
+        }
+    }
+
+    /** The real channel row is up and stays: leave its height free and draw the cards below it. */
+    public void setSpaceAbove(int px) {
+        if (mSpaceAbove != px) {
+            mSpaceAbove = px;
             requestLayout();
         }
     }
@@ -118,7 +140,8 @@ public class CardSkeletonView extends ShimmerLinearLayout {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);
         placeBlocks(width - getPaddingLeft() - getPaddingRight());
-        int height = getPaddingTop() + ROWS * mCellHeight + getPaddingBottom();
+        placeChannels(width - getPaddingLeft());
+        int height = getPaddingTop() + mChannelsHeight + ROWS * mCellHeight + getPaddingBottom();
         setMeasuredDimension(width, resolveSize(height, heightMeasureSpec));
     }
 
@@ -145,8 +168,13 @@ public class CardSkeletonView extends ShimmerLinearLayout {
     }
 
     private void drawBlocks(Canvas canvas, Paint paint) {
+        for (Block block : mChannelBlocks) {
+            RectF at = block.bounds;
+            canvas.drawRoundRect(getPaddingLeft() + at.left, getPaddingTop() + at.top,
+                    getPaddingLeft() + at.right, getPaddingTop() + at.bottom, block.radius, block.radius, paint);
+        }
         for (int row = 0; row < ROWS; row++) {
-            float top = getPaddingTop() + row * mCellHeight;
+            float top = getPaddingTop() + mChannelsHeight + row * mCellHeight;
             if (top >= getHeight()) {
                 return;
             }
@@ -197,6 +225,34 @@ public class CardSkeletonView extends ShimmerLinearLayout {
         addBars(R.id.related_subtitle, 0.7f);
     }
 
+    private void placeChannels(int width) {
+        mChannelBlocks.clear();
+        mChannelsHeight = mSpaceAbove;
+        if (!mChannelsShown || mSpaceAbove > 0) {
+            return;
+        }
+        ViewGroup channel = (ViewGroup) LayoutInflater.from(getContext())
+                .inflate(R.layout.item_subscribed_channel, this, false);
+        TextView name = channel.findViewById(R.id.subscribed_channel_name);
+        name.setText(" ");
+        int cell = channel.getLayoutParams().width;
+        channel.measure(MeasureSpec.makeMeasureSpec(cell, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        channel.layout(0, 0, cell, channel.getMeasuredHeight());
+        mChannelsHeight = channel.getHeight();
+        View avatar = channel.findViewById(R.id.subscribed_channel_avatar);
+        float barHeight = name.getTextSize() * BAR_HEIGHT;
+        float bottom = name.getTop() + name.getBaseline();
+        boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+        for (int left = 0; left < width; left += cell) {
+            float x = rtl ? width - left - cell : left;
+            mChannelBlocks.add(new Block(new RectF(x + avatar.getLeft(), avatar.getTop(),
+                    x + avatar.getRight(), avatar.getBottom()), avatar.getWidth() / 2f));
+            mChannelBlocks.add(new Block(new RectF(x + name.getLeft(), bottom - barHeight,
+                    x + name.getRight(), bottom), barHeight / 3));
+        }
+    }
+
     private void setLines(int id, String lines) {
         TextView text = mCard.findViewById(id);
         if (text != null) {
@@ -238,6 +294,11 @@ public class CardSkeletonView extends ShimmerLinearLayout {
     @VisibleForTesting
     List<Block> blocks() {
         return mBlocks;
+    }
+
+    @VisibleForTesting
+    List<Block> channelBlocks() {
+        return mChannelBlocks;
     }
 
     @VisibleForTesting

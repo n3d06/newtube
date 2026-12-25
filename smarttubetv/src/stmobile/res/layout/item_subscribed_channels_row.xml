@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The subscribed channels on top of the Subscriptions grid; the negative margins undo the grid's
+     own side padding, so the row scrolls edge to edge. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="-8dp"
+    android:orientation="vertical">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/subscribed_channels_list"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingHorizontal="@dimen/mobile_card_spacing"
+        android:scrollbars="none" />
+
+    <TextView
+        android:id="@+id/subscribed_channels_all"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:background="?attr/selectableItemBackground"
+        android:gravity="center"
+        android:paddingHorizontal="16dp"
+        android:text="@string/mobile_channels_all"
+        android:textColor="@color/mobile_color_link"
+        android:textSize="14sp" />
+
+</LinearLayout>
+
+    <!-- Only while the feed shows one channel. -->
+    <TextView
+        android:id="@+id/subscribed_channels_view"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/mobile_channel_view_height"
+        android:background="?attr/selectableItemBackground"
+        android:gravity="center"
+        android:text="@string/mobile_channel_view"
+        android:textColor="@color/mobile_color_link"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
+</LinearLayout>

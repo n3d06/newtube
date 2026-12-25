@@ -54,4 +54,6 @@
     <dimen name="mobile_settings_row_title_size">16sp</dimen>
     <dimen name="mobile_settings_row_summary_size">14sp</dimen>
     <dimen name="mobile_settings_header_size">16sp</dimen>
+    <!-- "View channel" under the channel row of Subscriptions -->
+    <dimen name="mobile_channel_view_height">44dp</dimen>
 </resources>

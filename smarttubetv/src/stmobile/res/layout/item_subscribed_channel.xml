@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One channel of the row on top of Subscriptions: avatar, new-videos dot, name. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="72dp"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:clipToPadding="false"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <ImageView
+        android:id="@+id/subscribed_channel_avatar"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_gravity="top|center_horizontal"
+        android:importantForAccessibility="no"
+        android:src="@drawable/bg_card_avatar_placeholder" />
+
+    <!-- A 3dp ring, 3dp off the avatar. -->
+    <View
+        android:id="@+id/subscribed_channel_ring"
+        android:layout_width="68dp"
+        android:layout_height="68dp"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="-6dp"
+        android:background="@drawable/bg_channel_selected_ring"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/subscribed_channel_dot"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="42dp"
+        android:layout_marginEnd="6dp"
+        android:background="@drawable/bg_channel_new_dot" />
+
+    <TextView
+        android:id="@+id/subscribed_channel_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="4dp"
+        android:layout_marginTop="66dp"
+        android:ellipsize="end"
+        android:gravity="center_horizontal"
+        android:maxLines="1"
+        android:textColor="@color/mobile_color_on_surface"
+        android:textSize="12sp"
+        tools:text="Channel" />
+
+</FrameLayout>
