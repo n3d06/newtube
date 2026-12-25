@@ -17,4 +17,9 @@
     <attr name="newtubeColorSurface" format="color" />
     <attr name="newtubeColorCard" format="color" />
     <attr name="newtubeColorCommentParent" format="color" />
+    <!-- NEWTUBE(skeleton): CardSkeletonView - the card it stands in for, and whether it has the feed's columns. -->
+    <declare-styleable name="CardSkeletonView">
+        <attr name="skeletonCard" format="reference" />
+        <attr name="skeletonGrid" format="boolean" />
+    </declare-styleable>
 </resources>

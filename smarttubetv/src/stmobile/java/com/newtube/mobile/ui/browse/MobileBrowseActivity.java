@@ -148,7 +148,7 @@ public class MobileBrowseActivity extends MobileActivity
 
     private RecyclerView mContentGrid;
     private SwipeRefreshLayout mContentSwipe;
-    private View mFeedSkeleton;
+    private com.newtube.mobile.ui.common.CardSkeletonView mFeedSkeleton;
     /** NEWTUBE(motion): last session's cards for the current section, shown only if its load fails. */
     @androidx.annotation.Nullable
     private List<Video> mLastSessionFallback;
@@ -1359,7 +1359,7 @@ public class MobileBrowseActivity extends MobileActivity
         mLastNearEndTriggerCount = -1;
         mContentGrid.animate().cancel();
         mContentGrid.setAlpha(1f);
-        setSkeletonAvatars(showsChannelAvatars(sectionId));
+        mFeedSkeleton.setAvatarsShown(showsChannelAvatars(sectionId));
         if (switched) {
             // NEWTUBE(motion): another section is a new page, not an edit of the old one. Through
             // the item animator it played as a shuffle (Pixel 9, History -> Home: the old cards
@@ -1465,27 +1465,6 @@ public class MobileBrowseActivity extends MobileActivity
 
     private void syncChannelAvatars() {
         mAdapter.setChannelAvatars(showsChannelAvatars(mCurrentSectionId) ? this::onChannelAvatarClicked : null);
-    }
-
-    /** The loading skeleton's avatar circles, where the cards will have avatars. */
-    private void setSkeletonAvatars(boolean shown) {
-        List<View> avatars = new ArrayList<>();
-        collectTagged(mFeedSkeleton, "avatar", avatars);
-        for (View avatar : avatars) {
-            avatar.setVisibility(shown ? View.VISIBLE : View.GONE);
-        }
-    }
-
-    private static void collectTagged(View view, Object tag, List<View> out) {
-        if (tag.equals(view.getTag())) {
-            out.add(view);
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                collectTagged(group.getChildAt(i), tag, out);
-            }
-        }
     }
 
     /**
