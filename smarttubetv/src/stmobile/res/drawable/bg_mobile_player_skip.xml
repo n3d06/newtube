@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 40dp circle behind previous / next, inside their 48dp touch box. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/mobile_player_center_button_bg"
+    android:inset="4dp" />

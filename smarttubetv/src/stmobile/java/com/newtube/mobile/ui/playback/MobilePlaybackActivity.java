@@ -6916,12 +6916,11 @@ public class MobilePlaybackActivity extends MobileActivity
             if (control == null || control.getVisibility() != View.VISIBLE) {
                 continue;
             }
-            // Previous / next draw only their icon: grazing their touch padding is fine. The center
-            // button's circle is its whole box.
-            int controlBottom = offsetInControls(control, false) + control.getHeight()
-                    - (control == mPlayPauseButton ? 0 : control.getPaddingBottom());
-            int controlLeft = offsetInControls(control, true)
-                    + (control == mPlayPauseButton ? 0 : control.getPaddingLeft());
+            // Grazing the touch box around the previous / next circles is fine
+            // (bg_mobile_player_skip); the center circle is its whole box.
+            int inset = control == mPlayPauseButton ? 0 : dp(4);
+            int controlBottom = offsetInControls(control, false) + control.getHeight() - inset;
+            int controlLeft = offsetInControls(control, true) + inset;
             if (controlBottom > lineTop && controlLeft > buttonLeft) {
                 maxWidth = Math.min(maxWidth, Math.max(dp(64), controlLeft - buttonLeft - dp(8)));
             }

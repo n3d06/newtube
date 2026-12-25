@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 36dp circle behind fullscreen. It sits low in the 48dp touch box: level with the time pill
+     on the seek bar, while the box itself stays clear of the bar's touch band. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/mobile_player_center_button_bg"
+    android:insetLeft="6dp"
+    android:insetTop="11dp"
+    android:insetRight="6dp"
+    android:insetBottom="1dp" />

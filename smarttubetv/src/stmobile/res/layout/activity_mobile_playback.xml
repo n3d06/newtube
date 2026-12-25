@@ -107,11 +107,10 @@
                     android:layout_width="@dimen/mobile_player_icon_button"
                     android:layout_height="@dimen/mobile_player_icon_button"
                     android:layout_gravity="top|start"
-                    android:layout_marginStart="4dp"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="2dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/mobile_player_minimize"
-                    android:padding="12dp"
+                    android:padding="10dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_player_minimize"
                     android:tint="@color/mobile_player_on_video" />
@@ -126,8 +125,8 @@
                     android:layout_gravity="top"
                     android:ellipsize="end"
                     android:maxLines="2"
-                    android:paddingStart="56dp"
-                    android:paddingTop="12dp"
+                    android:paddingStart="52dp"
+                    android:paddingTop="10dp"
                     android:paddingEnd="148dp"
                     android:paddingBottom="12dp"
                     android:shadowColor="#80000000"
@@ -147,7 +146,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="top|end"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="2dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -170,7 +169,7 @@
                         android:layout_height="@dimen/mobile_player_icon_button"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/mobile_player_subtitles"
-                        android:padding="12dp"
+                        android:padding="10dp"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_player_cc_off" />
 
@@ -206,10 +205,10 @@
                         android:id="@+id/mobile_player_previous"
                         android:layout_width="@dimen/mobile_player_icon_button"
                         android:layout_height="@dimen/mobile_player_icon_button"
-                        android:layout_marginEnd="20dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:layout_marginEnd="@dimen/mobile_player_transport_gap"
+                        android:background="@drawable/bg_mobile_player_skip"
                         android:contentDescription="@string/mobile_player_previous"
-                        android:padding="12dp"
+                        android:padding="7.5dp"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_player_previous" />
 
@@ -220,6 +219,7 @@
                         android:layout_height="@dimen/mobile_player_center_button"
                         android:background="@drawable/mobile_player_center_button_bg"
                         android:contentDescription="@string/mobile_player_pause"
+                        android:padding="3dp"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_player_pause" />
 
@@ -227,10 +227,10 @@
                         android:id="@+id/mobile_player_next"
                         android:layout_width="@dimen/mobile_player_icon_button"
                         android:layout_height="@dimen/mobile_player_icon_button"
-                        android:layout_marginStart="20dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:layout_marginStart="@dimen/mobile_player_transport_gap"
+                        android:background="@drawable/bg_mobile_player_skip"
                         android:contentDescription="@string/mobile_player_next"
-                        android:padding="12dp"
+                        android:padding="7.5dp"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_player_next" />
 
@@ -249,30 +249,42 @@
                     android:layout_marginBottom="@dimen/mobile_player_bottom_row_margin"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="4dp">
+                    android:paddingStart="6dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="2dp">
 
-                    <TextView
-                        android:id="@+id/mobile_player_position"
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFeatureSettings="tnum"
-                        android:shadowColor="#80000000"
-                        android:shadowRadius="3"
-                        android:text="@string/mobile_player_time_default"
-                        android:textColor="@android:color/white"
-                        android:textSize="@dimen/mobile_player_time_text" />
+                        android:background="@drawable/bg_mobile_player_time"
+                        android:gravity="center_vertical"
+                        android:minHeight="31dp"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="8dp">
 
-                    <TextView
-                        android:id="@+id/mobile_player_duration"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFeatureSettings="tnum"
-                        android:shadowColor="#80000000"
-                        android:shadowRadius="3"
-                        android:textColor="@android:color/white"
-                        android:textSize="@dimen/mobile_player_time_text"
-                        tools:text=" / 4:26:52" />
+                        <TextView
+                            android:id="@+id/mobile_player_position"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFeatureSettings="tnum"
+                            android:shadowColor="#80000000"
+                            android:shadowRadius="3"
+                            android:text="@string/mobile_player_time_default"
+                            android:textColor="@android:color/white"
+                            android:textSize="@dimen/mobile_player_time_text" />
+
+                        <TextView
+                            android:id="@+id/mobile_player_duration"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFeatureSettings="tnum"
+                            android:shadowColor="#80000000"
+                            android:shadowRadius="3"
+                            android:textColor="@android:color/white"
+                            android:textSize="@dimen/mobile_player_time_text"
+                            tools:text=" / 4:26:52" />
+
+                    </LinearLayout>
 
                     <!-- Live streams only (toggled from onProgressTick): red at the live edge,
                          dimmed while rewound into the DVR window; tap = jump back to the edge. -->
@@ -324,9 +336,14 @@
                         android:id="@+id/mobile_player_fullscreen"
                         android:layout_width="@dimen/mobile_player_icon_button"
                         android:layout_height="@dimen/mobile_player_icon_button"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:layout_gravity="top"
+                        android:layout_marginTop="-10dp"
+                        android:background="@drawable/bg_mobile_player_fullscreen"
                         android:contentDescription="@string/mobile_player_fullscreen"
-                        android:padding="12dp"
+                        android:paddingStart="9dp"
+                        android:paddingTop="14dp"
+                        android:paddingEnd="9dp"
+                        android:paddingBottom="4dp"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_player_fullscreen" />
 
@@ -408,13 +425,14 @@
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
 
-                <ProgressBar
+                <com.google.android.material.progressindicator.CircularProgressIndicator
                     android:id="@+id/mobile_player_progress"
-                    style="?android:attr/progressBarStyleLarge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:indeterminateTint="@color/mobile_color_primary"
-                    android:indeterminateTintMode="src_in" />
+                    android:indeterminate="true"
+                    app:indicatorColor="@android:color/white"
+                    app:indicatorSize="48dp"
+                    app:trackThickness="2.5dp" />
 
                 <TextView
                     android:id="@+id/mobile_player_setup_hint"

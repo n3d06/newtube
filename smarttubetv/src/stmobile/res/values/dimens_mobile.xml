@@ -19,12 +19,14 @@
     <dimen name="mobile_dialog_title_inset_with_back">4dp</dimen>
 
     <!-- Touch player controls -->
-    <dimen name="mobile_player_center_button">64dp</dimen>
+    <dimen name="mobile_player_center_button">56dp</dimen>
+    <!-- Between the center circle and the 48dp boxes beside it: their centers are 88dp apart. -->
+    <dimen name="mobile_player_transport_gap">36dp</dimen>
     <!-- 48dp touch target around a 24dp glyph (12dp padding); was 40dp (NEWTUBE(touch)). -->
     <dimen name="mobile_player_icon_button">48dp</dimen>
     <dimen name="mobile_player_top_scrim_height">112dp</dimen>
     <dimen name="mobile_player_bottom_scrim_height">128dp</dimen>
-    <dimen name="mobile_player_time_text">13sp</dimen>
+    <dimen name="mobile_player_time_text">12sp</dimen>
     <!-- NEWTUBE(seek bar): the seek bar's box (its touch band; the track lies on its bottom edge in
          portrait), the bottom row's margin over it (the rows overlap by 8dp: only the band's
          lower part below the row's icons scrubs) and the dragged time/chapter pill's margin. -->
