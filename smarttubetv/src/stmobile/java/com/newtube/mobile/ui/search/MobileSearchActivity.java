@@ -98,7 +98,7 @@ public class MobileSearchActivity extends MobileActivity
     private RecyclerView mGrid;
     private GridLayoutManager mLayoutManager;
     private VideoCardAdapter mAdapter;
-    private View mSkeleton;
+    private com.newtube.mobile.ui.common.CardSkeletonView mSkeleton;
     /** The presenter's loading state (showProgressBar), for a clear that lands mid-load. */
     private boolean mLoading;
     private View mSearchMessage;
@@ -259,6 +259,7 @@ public class MobileSearchActivity extends MobileActivity
         mGrid.setItemViewCacheSize(8);
         mGrid.setLayoutManager(mLayoutManager);
         mGrid.setAdapter(mAdapter);
+        mSkeleton.warmUp(mGrid, mAdapter, VideoCardAdapter.VIEW_TYPE_VIDEO);
         // Next cards' thumbnails decoded before they scroll in (no grey card + fade on a fling).
         com.newtube.mobile.ui.common.FeedThumbnailPreloader.attach(mGrid, mAdapter);
         mGrid.addOnScrollListener(new RecyclerView.OnScrollListener() {

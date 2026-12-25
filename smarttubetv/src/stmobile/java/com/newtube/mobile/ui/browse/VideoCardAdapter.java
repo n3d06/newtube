@@ -35,7 +35,7 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
  */
 public class VideoCardAdapter extends ListAdapter<Video, RecyclerView.ViewHolder> {
     /** Regular video card (full-width thumbnail + title/meta). */
-    private static final int VIEW_TYPE_VIDEO = 0;
+    public static final int VIEW_TYPE_VIDEO = 0;
     /** Channel result row (round avatar + name + subs) — e.g. channels in search results. */
     private static final int VIEW_TYPE_CHANNEL = 1;
 

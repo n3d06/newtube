@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -22,6 +23,8 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.ConscryptMode;
 
+import java.util.List;
+
 /** The skeleton's blocks sit exactly where the card's own views will be. */
 @RunWith(RobolectricTestRunner.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
@@ -33,67 +36,87 @@ public class CardSkeletonViewTest {
     @Test
     public void feedBlocksMatchTheCard() {
         for (boolean avatars : new boolean[] {true, false}) {
-            ViewGroup skeleton = skeleton(R.layout.mobile_feed_skeleton, avatars);
+            CardSkeletonView skeleton = skeleton(R.layout.mobile_feed_skeleton, avatars);
             // The grid's padding, then the card's own margins.
             int spacing = context.getResources().getDimensionPixelSize(R.dimen.mobile_card_spacing);
-            View card = card(R.layout.item_video_card, skeleton.getWidth() - 4 * spacing);
+            View card = card(R.layout.item_video_card);
             card.findViewById(R.id.video_channel_avatar).setVisibility(avatars ? View.VISIBLE : View.GONE);
             layout(card, skeleton.getWidth() - 4 * spacing);
 
-            View ghost = ((ViewGroup) skeleton.getChildAt(0)).getChildAt(0);
-            assertEquals(2 * spacing, ghost.getLeft() + skeleton.getPaddingLeft());
-            assertEquals(card.getHeight(), ghost.getHeight());
-            assertSameBounds(card, ghost, R.id.video_thumbnail_frame, R.id.video_title, R.id.video_meta);
+            assertEquals(spacing, skeleton.getPaddingLeft());
+            assertEquals(card.getHeight() + 2 * spacing, skeleton.cellHeight());
+            List<CardSkeletonView.Block> blocks = skeleton.blocks();
+            assertEquals(avatars ? 5 : 4, blocks.size());
+            assertEquals(bounds(card, R.id.video_thumbnail_frame, spacing), blocks.get(0).bounds);
+            assertEquals(context.getResources().getDimension(R.dimen.mobile_card_corner_radius),
+                    blocks.get(0).radius, 0f);
             if (avatars) {
-                assertSameBounds(card, ghost, R.id.video_channel_avatar);
+                assertEquals(bounds(card, R.id.video_channel_avatar, spacing), blocks.get(1).bounds);
             }
+            int text = avatars ? 2 : 1;
+            assertOnText(bounds(card, R.id.video_title, spacing), blocks.get(text), blocks.get(text + 1));
+            assertOnText(bounds(card, R.id.video_meta, spacing), blocks.get(text + 2));
         }
     }
 
     @Test
     public void relatedBlocksMatchTheRow() {
-        ViewGroup skeleton = skeleton(R.layout.mobile_watch_related_skeleton, false);
-        View row = card(R.layout.item_mobile_related_video, skeleton.getWidth());
+        CardSkeletonView skeleton = skeleton(R.layout.mobile_watch_related_skeleton, false);
+        View row = card(R.layout.item_mobile_related_video);
         layout(row, skeleton.getWidth());
 
-        View ghost = ((ViewGroup) skeleton.getChildAt(0)).getChildAt(0);
-        assertEquals(row.getHeight(), ghost.getHeight());
-        assertSameBounds(row, ghost, R.id.related_thumbnail, R.id.related_title, R.id.related_subtitle);
+        assertEquals(row.getHeight(), skeleton.cellHeight());
+        assertEquals(3 * row.getHeight(), skeleton.getHeight());
+        List<CardSkeletonView.Block> blocks = skeleton.blocks();
+        assertEquals(4, blocks.size());
+        assertEquals(bounds(row, R.id.related_thumbnail, 0), blocks.get(0).bounds);
+        assertOnText(bounds(row, R.id.related_title, 0), blocks.get(1), blocks.get(2));
+        assertOnText(bounds(row, R.id.related_subtitle, 0), blocks.get(3));
     }
 
     @Test
     @Config(qualifiers = "w873dp-h393dp-land-xxhdpi")
     public void landscapeHasTheFeedsColumns() {
-        ViewGroup skeleton = skeleton(R.layout.mobile_feed_skeleton, true);
-        ViewGroup row = (ViewGroup) skeleton.getChildAt(0);
+        CardSkeletonView skeleton = skeleton(R.layout.mobile_feed_skeleton, true);
 
-        assertEquals(MobileGrid.computeSpanCount(context), row.getChildCount());
-        assertEquals(2, row.getChildCount());
-        assertEquals(row.getChildAt(0).getWidth(), row.getChildAt(1).getWidth(), 1); // an odd pixel
+        assertEquals(2, skeleton.columns());
+        assertEquals(MobileGrid.computeSpanCount(context), skeleton.columns());
+        assertTrue(skeleton.blocks().get(0).bounds.right < skeleton.getWidth() / 2f);
     }
 
     @Test
-    public void nothingIsInflatedUntilItShows() {
+    public void nothingIsInflatedUntilItIsMeasured() {
         CardSkeletonView skeleton = (CardSkeletonView) LayoutInflater.from(context)
                 .inflate(R.layout.mobile_feed_skeleton, new FrameLayout(context), false);
-        skeleton.setVisibility(View.GONE);
-        assertEquals(0, skeleton.getChildCount());
+        skeleton.setAvatarsShown(true);
+        assertFalse(skeleton.isInflated());
 
-        skeleton.setVisibility(View.VISIBLE);
-        assertTrue(skeleton.getChildCount() > 0);
-        assertFalse(((ViewGroup) skeleton.getChildAt(0)).getChildAt(0).isClickable());
+        layout(skeleton, 1080);
+        assertTrue(skeleton.isInflated());
+        assertEquals(0, skeleton.getChildCount());
     }
 
-    private ViewGroup skeleton(int layout, boolean avatars) {
+    /** The bars start at the text's left edge and stand on its lines, one under the other. */
+    private static void assertOnText(RectF text, CardSkeletonView.Block... bars) {
+        float above = text.top;
+        for (CardSkeletonView.Block bar : bars) {
+            assertEquals(text.left, bar.bounds.left, 0f);
+            assertTrue(bar.bounds.right <= text.right);
+            assertTrue(bar.bounds.bottom > above); // the baseline: test fonts have no real ascent
+            assertTrue(bar.bounds.bottom <= text.bottom);
+            above = bar.bounds.bottom;
+        }
+    }
+
+    private CardSkeletonView skeleton(int layout, boolean avatars) {
         CardSkeletonView skeleton = (CardSkeletonView) LayoutInflater.from(context)
                 .inflate(layout, new FrameLayout(context), false);
         skeleton.setAvatarsShown(avatars);
-        skeleton.setVisibility(View.VISIBLE);
         layout(skeleton, context.getResources().getDisplayMetrics().widthPixels);
         return skeleton;
     }
 
-    private View card(int layout, int width) {
+    private View card(int layout) {
         View card = LayoutInflater.from(context).inflate(layout, new FrameLayout(context), false);
         for (int id : new int[] {R.id.video_title, R.id.related_title}) {
             TextView title = card.findViewById(id);
@@ -116,16 +139,11 @@ public class CardSkeletonViewTest {
         view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
     }
 
-    private static void assertSameBounds(View card, View ghost, int... ids) {
-        for (int id : ids) {
-            assertEquals(card.getResources().getResourceEntryName(id), bounds(card, id), bounds(ghost, id));
-        }
-    }
-
-    private static Rect bounds(View root, int id) {
+    private static RectF bounds(View root, int id, int offset) {
         View view = root.findViewById(id);
         Rect bounds = new Rect(0, 0, view.getWidth(), view.getHeight());
         ((ViewGroup) root).offsetDescendantRectToMyCoords(view, bounds);
-        return bounds;
+        bounds.offset(offset, offset);
+        return new RectF(bounds);
     }
 }

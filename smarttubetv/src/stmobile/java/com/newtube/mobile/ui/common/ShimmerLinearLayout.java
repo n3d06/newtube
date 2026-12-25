@@ -73,7 +73,11 @@ public class ShimmerLinearLayout extends LinearLayout {
                 || getWindowVisibility() != VISIBLE || !animationsEnabled()) {
             return; // static blocks; onWindowVisibilityChanged restarts the sweep
         }
-        long t = AnimationUtils.currentAnimationTimeMillis() % PERIOD_MS;
+        long clock = sweepClock();
+        if (clock < 0) {
+            return;
+        }
+        long t = clock % PERIOD_MS;
         if (t >= SWEEP_MS) {
             postDelayed(mNextSweep, PERIOD_MS - t);
             return;
@@ -87,8 +91,18 @@ public class ShimmerLinearLayout extends LinearLayout {
         getLocationInWindow(mLocation);
         mMatrix.setTranslate(c - mLocation[0], -mLocation[1]);
         mShader.setLocalMatrix(mMatrix);
-        canvas.drawRect(0, 0, getWidth(), getHeight(), mPaint);
+        drawLight(canvas, mPaint);
         postInvalidateOnAnimation();
+    }
+
+    /** The sweeps' clock, one for the whole screen; negative = no light yet (invalidate() to start). */
+    protected long sweepClock() {
+        return AnimationUtils.currentAnimationTimeMillis();
+    }
+
+    /** Draws the band: over everything here, which its layer and SRC_ATOP cut down to the blocks. */
+    protected void drawLight(Canvas canvas, Paint light) {
+        canvas.drawRect(0, 0, getWidth(), getHeight(), light);
     }
 
     @Override
