@@ -16,7 +16,6 @@ import com.liskovsoft.mediaserviceinterfaces.data.MediaItemFormatInfo;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata;
 import com.liskovsoft.mediaserviceinterfaces.data.NotificationState;
 import com.liskovsoft.mediaserviceinterfaces.data.PlaylistInfo;
-import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
@@ -60,9 +59,8 @@ public class MediaServiceManager implements OnAccountChange {
     private String mSpeculativeVideoId;
     private Disposable mPlaylistGroupAction;
     private Disposable mPlaylistInfosAction;
-    private Disposable mHistoryAction;
-    /** NEWTUBE(#187): the video {@link #mHistoryAction} reports. */
-    private String mHistoryVideoId;
+    private final HistoryUpdateQueue mHistoryUpdates =
+            new HistoryUpdateQueue(this::getSelectedAccount, this::sendHistoryUpdate, this::setHistoryBroken);
     private static final int MIN_GRID_GROUP_SIZE = 13;
     private static final int MIN_ROW_GROUP_SIZE = 5;
     private static final int MIN_SCALED_GRID_GROUP_SIZE = 35;
@@ -506,10 +504,13 @@ public class MediaServiceManager implements OnAccountChange {
     public void enableHistory(boolean enable) {
         if (enable) { // don't disable history for other clients
             RxHelper.runAsyncUser(() -> mContentService.enableHistory(true));
+        } else {
+            mHistoryUpdates.clear();
         }
     }
 
     public void clearHistory(Context context, Runnable onFinish) {
+        mHistoryUpdates.clear();
         RxHelper.runAsyncUser(mContentService::clearHistory, onFinish);
         VideoStateService.instance(context).clear(); // even for the logged users this needed too
     }
@@ -527,41 +528,22 @@ public class MediaServiceManager implements OnAccountChange {
             return;
         }
 
-        boolean running = RxHelper.isAnyActionRunning(mHistoryAction);
-
-        if (skipHistoryUpdate(video.videoId, mHistoryVideoId, running)) {
-            return;
+        // Snapshot the id used by updateHistoryPosition(MediaItem, ...) without retaining the card.
+        String videoId = video.mediaItem != null ? video.mediaItem.getVideoId() : video.videoId;
+        if (videoId != null) {
+            mHistoryUpdates.offer(videoId, positionMs);
         }
-
-        if (!running) {
-            RxHelper.disposeActions(mHistoryAction);
-        }
-        // else: the previous video's update is still on its way; it finishes on its own.
-
-        mHistoryVideoId = video.videoId;
-
-        Observable<Void> historyObservable;
-
-        if (video.mediaItem != null) {
-            historyObservable = mItemService.updateHistoryPositionObserve(video.mediaItem, positionMs / 1_000f);
-        } else { // video launched form ATV channels
-            historyObservable = mItemService.updateHistoryPositionObserve(video.videoId, positionMs / 1_000f);
-        }
-
-        mHistoryAction = RxHelper.execute(historyObservable, error -> setHistoryBroken(true), () -> setHistoryBroken(false));
     }
 
-    /**
-     * NEWTUBE(#187): an update still on its way throttles the next one for the same video only.
-     * It used to drop every update while one was running. A switch sends the previous video's
-     * last update, and the new video's first ones (its restore seek, its metadata) follow within
-     * about a second, while that request (a /player call when its tracking data is not cached,
-     * then the ping) can still be running: they were dropped, and the new video stayed out of the
-     * history until a pause, a 3-minute tick or the next switch. So the last videos of a session
-     * (autoplay in PiP, then the app closed) could be missing.
-     */
-    static boolean skipHistoryUpdate(String videoId, String runningVideoId, boolean running) {
-        return running && Helpers.equals(videoId, runningVideoId);
+    private void sendHistoryUpdate(HistoryUpdateQueue.Update update) {
+        // Check the account on the worker too. The selection can change after scheduling the work
+        // and before the service starts it, even before our account-change listener runs.
+        Observable<Void> history = RxHelper.fromRunnable(() -> {
+            if (update.isCurrent()) {
+                mItemService.updateHistoryPosition(update.videoId, update.positionMs / 1_000f);
+            }
+        });
+        RxHelper.execute(history, error -> update.finish(true), () -> update.finish(false));
     }
 
     public void hideNotification(Video item) {
@@ -633,6 +615,7 @@ public class MediaServiceManager implements OnAccountChange {
 
     @Override
     public void onAccountChanged(Account account) {
+        mHistoryUpdates.clear();
         for (AccountChangeListener listener : mAccountListeners) {
             listener.onAccountChanged(account);
         }
