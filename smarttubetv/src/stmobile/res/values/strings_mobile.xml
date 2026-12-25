@@ -472,4 +472,8 @@
     <!-- Experimental SABR playback (was strings_sabr.xml) -->
     <string name="sabr_vod_option">Prefer SABR even when links work (experimental; next VOD)</string>
     <string name="sabr_vod_stopped">Experimental SABR playback stopped. Tap play to retry, or disable SABR in Settings.</string>
+    <!-- Shared-library strings, repeated here so that values-vi can translate them. -->
+    <string name="section_trending">Trending</string>
+    <string name="yes_btn">Yes</string>
+    <string name="no_btn">No</string>
 </resources>

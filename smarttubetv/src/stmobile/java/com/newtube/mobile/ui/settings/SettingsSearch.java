@@ -395,13 +395,19 @@ final class SettingsSearch {
     }
 
     /** Lower case without accents, the whole string in one pass (the index: speed over alignment). */
+    /** Lower case; and the Vietnamese d with a stroke, which has no decomposition, is a d. */
+    private static char foldLetter(char c) {
+        char lower = Character.toLowerCase(c);
+        return lower == '\u0111' ? 'd' : lower;
+    }
+
     private static String foldAll(CharSequence text) {
         String decomposed = Normalizer.normalize(text, Normalizer.Form.NFD);
         StringBuilder out = new StringBuilder(decomposed.length());
         for (int i = 0; i < decomposed.length(); i++) {
             char c = decomposed.charAt(i);
             if (Character.getType(c) != Character.NON_SPACING_MARK) {
-                out.append(Character.toLowerCase(c));
+                out.append(foldLetter(c));
             }
         }
         return out.toString();
@@ -427,7 +433,7 @@ final class SettingsSearch {
                     from = Arrays.copyOf(from, from.length * 2);
                 }
                 from[out.length()] = i;
-                out.append(Character.toLowerCase(d));
+                out.append(foldLetter(d));
             }
         }
         map[0] = from;

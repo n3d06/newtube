@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_settings_search_hint">Tìm trong phần cài đặt</string>
+    <string name="mobile_settings_search_none">Không có cài đặt nào khớp với “%1$s”</string>
+    <string name="mobile_settings_search_kw_account">đăng nhập đăng xuất google hồ sơ chuyển tài khoản sign in log in account</string>
+    <string name="mobile_settings_search_kw_theme">chế độ tối chế độ sáng ban đêm màu sắc giao diện dark light theme</string>
+    <string name="mobile_settings_search_kw_pure_black">amoled oled đen chế độ tối ban đêm pin black dark</string>
+    <string name="mobile_settings_search_kw_country">quốc gia khu vực vùng country region</string>
+    <string name="mobile_settings_search_kw_start_screen">mở ứng dụng thẻ mặc định trang chủ khởi động start home</string>
+    <string name="mobile_settings_search_kw_interface_size">tỷ lệ thu phóng phông chữ cỡ chữ mật độ to hơn nhỏ hơn scale zoom font</string>
+    <string name="mobile_settings_search_kw_scroll_away_bars">tự động ẩn thanh trên thanh dưới thanh điều hướng cuộn hide bar scroll</string>
+    <string name="mobile_settings_search_kw_hide_scrollbar">thanh cuộn vạch cuộn mép ẩn scrollbar</string>
+    <string name="mobile_settings_search_kw_tabs">thanh dưới mục điều hướng khám phá tab</string>
+    <string name="mobile_settings_search_kw_bottom_bar_labels">nhãn chữ tên ẩn biểu tượng thanh dưới thanh điều hướng tab names icons</string>
+    <string name="mobile_settings_search_kw_hidden">ẩn đã xem lọc sắp tới công chiếu trực tiếp hide filter</string>
+    <string name="mobile_settings_search_kw_video_menu">menu ngữ cảnh ba chấm nhấn giữ tùy chọn</string>
+    <string name="mobile_settings_search_kw_channels_order">kênh đăng ký sắp xếp kênh sort</string>
+    <string name="mobile_settings_search_kw_watch_history">tạm dừng lịch sử ẩn danh history incognito</string>
+    <string name="mobile_settings_search_kw_video_ends">tự động phát lặp lại trộn bài video tiếp theo autoplay repeat loop shuffle</string>
+    <string name="mobile_settings_search_kw_background">phát trong nền hình trong hình pip chỉ âm thanh thu nhỏ background</string>
+    <string name="mobile_settings_search_kw_natural_voice">cao độ giọng kéo giãn thời gian pitch</string>
+    <string name="mobile_settings_search_kw_audio_focus">cuộc gọi thông báo ứng dụng khác gián đoạn</string>
+    <string name="mobile_settings_search_kw_hide_related">gợi ý liên quan đề xuất related</string>
+    <string name="mobile_settings_search_kw_dislikes">lượt không thích return youtube dislike ryd</string>
+    <string name="mobile_settings_search_kw_quality">độ phân giải 4k 1080p 720p hd tiết kiệm dữ liệu di động quality</string>
+    <string name="mobile_settings_search_kw_loudness">chuẩn hóa âm lượng tự động nhỏ to volume</string>
+    <string name="mobile_settings_search_kw_player_volume">nhỏ to âm thanh tiếng volume</string>
+    <string name="mobile_settings_search_kw_captions">phụ đề cc chú thích subtitles captions</string>
+    <string name="mobile_settings_search_kw_sponsorblock">bỏ qua tài trợ quảng cáo phân đoạn mở đầu skip sponsors ads</string>
+    <string name="mobile_settings_search_kw_dearrow">giật gân câu view tiêu đề hình thu nhỏ clickbait</string>
+    <string name="mobile_settings_search_kw_backup">xuất nhập lưu cài đặt export import backup</string>
+    <string name="mobile_settings_search_kw_video_format">codec vp9 av1 h264 avc hdr 60fps</string>
+    <string name="mobile_settings_search_kw_buffer">bộ nhớ đệm tải trước buffer cache</string>
+    <string name="mobile_settings_search_kw_dns">dns ipv4 ipv6 máy chủ</string>
+    <string name="mobile_settings_search_kw_conscrypt">ssl tls chứng chỉ bảo mật kiểm duyệt bị chặn byebyedpi</string>
+    <string name="mobile_settings_search_kw_multi_profiles">hồ sơ theo tài khoản riêng khác profiles</string>
+    <string name="mobile_settings_search_kw_updates">cập nhật phiên bản mới phát hành update version</string>
+    <string name="mobile_settings_search_kw_diagnostic_log">báo lỗi nhật ký gỡ lỗi bug log</string>
+    <string name="mobile_settings_search_kw_gesture_levels">cử chỉ độ sáng âm lượng gestures</string>
+    <string name="mobile_settings_search_kw_gesture_seek">cử chỉ tua tới tua lui bỏ qua seek</string>
+</resources>
