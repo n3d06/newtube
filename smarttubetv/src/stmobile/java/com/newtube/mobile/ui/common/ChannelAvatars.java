@@ -4,13 +4,20 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.widget.ImageView;
 
+import com.bumptech.glide.Glide;
 import com.liskovsoft.mediaserviceinterfaces.ContentService;
 import com.liskovsoft.mediaserviceinterfaces.data.FeedbackEndpoint;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.misc.NetPath;
+import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -35,13 +42,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingDeque;
 
 /**
- * NEWTUBE(feed-avatars): the channel avatar of a Home or Subscriptions card. Those feeds come from
+ * NEWTUBE(feed-avatars): the channel avatar of a feed card (Home, Subscriptions, History, Downloads). Those feeds come from
  * YouTube's TV client, whose tiles carry no avatar, and a signed-in Home tile not even its channel
  * (only its long-press menu names it). So a card's avatar is worked out in up to two steps, each
  * answered by the cheapest source that has it:
  * <ol>
  * <li>video -> channel: the tile itself (Subscriptions, topic feeds), else this cache, else the
- * tile's context menu ({@link ContentService#getChannelIdFromMenu}, ~1 KB). A video's channel never
+ * tile's context menu ({@link ContentService#getChannelIdFromMenu}, ~1 KB), or for a card without
+ * one (a download) the video's owner ({@link #loadOwner}, < 1 KB). A video's channel never
  * changes, so this is kept for good (LRU-capped).</li>
  * <li>channel -> avatar: the Subscriptions response, which lists every subscribed channel with its
  * avatar ({@link ContentService#getSubscribedChannelAvatars}; no request), else this cache, else
@@ -89,6 +97,8 @@ public final class ChannelAvatars {
     private static final long NOTIFY_DELAY_MS = 50;
     /** A pending lookup of a video's channel; any other pending key is a channel id. */
     private static final String VIDEO_KEY = "v:";
+    private static final String OWNER_FIELD = "contents.twoColumnWatchNextResults.results.results.contents"
+            + ".videoSecondaryInfoRenderer.owner.videoOwnerRenderer.navigationEndpoint.browseEndpoint.browseId";
     /** A video whose menu names no channel. */
     private static final String NO_CHANNEL = "";
 
@@ -105,7 +115,7 @@ public final class ChannelAvatars {
     private static final LinkedHashMap<String, Avatar> sAvatars = lru(MAX_AVATARS);
     /** videoId -> channelId (or {@link #NO_CHANNEL}), for cards that do not carry their channel. */
     private static final LinkedHashMap<String, String> sVideoChannels = lru(MAX_VIDEOS);
-    /** The menus of the videos waiting in {@link #sPending}. */
+    /** The menus of the videos waiting in {@link #sPending}; one without is asked for by its id. */
     private static final Map<String, FeedbackEndpoint> sVideoMenus = new HashMap<>();
     private static final Set<String> sInFlight = new HashSet<>();
     private static final Map<String, Long> sFailedAtMs = new HashMap<>();
@@ -210,12 +220,12 @@ public final class ChannelAvatars {
             requestChannel(channelId);
             return;
         }
-        FeedbackEndpoint menu = video.videoId != null && video.mediaItem != null ? video.mediaItem.getFeedbackEndpoint() : null;
-        if (menu == null || sVideoChannels.containsKey(video.videoId)) {
-            return; // nothing to find the channel with, or its menu named none
+        if (video.videoId == null || sVideoChannels.containsKey(video.videoId)) {
+            return; // nothing to find the channel with, or it is known to have none
         }
+        FeedbackEndpoint menu = video.mediaItem != null ? video.mediaItem.getFeedbackEndpoint() : null;
         String key = VIDEO_KEY + video.videoId;
-        if (enqueue(key)) {
+        if (enqueue(key) && menu != null) {
             sVideoMenus.put(key, menu);
         }
     }
@@ -265,6 +275,16 @@ public final class ChannelAvatars {
         int options = url.lastIndexOf('=');
         String base = options > url.lastIndexOf('/') ? url.substring(0, options) : url;
         return base + "=s" + px + "-c-k-c0x00ffffff-no-rj";
+    }
+
+    /** The avatar, round, in a view whose layout gives its width. */
+    public static void show(ImageView view, String url) {
+        Glide.with(view.getContext().getApplicationContext())
+                .load(sized(url, view.getLayoutParams().width))
+                .circleCrop()
+                .placeholder(R.drawable.bg_card_avatar_placeholder)
+                .error(R.drawable.bg_card_avatar_placeholder)
+                .into(view);
     }
 
     private static boolean isFresh(Avatar avatar) {
@@ -319,9 +339,9 @@ public final class ChannelAvatars {
                 return;
             }
             FeedbackEndpoint menu = null;
+            boolean video = key.startsWith(VIDEO_KEY);
             long pauseMs;
             synchronized (ChannelAvatars.class) {
-                boolean video = key.startsWith(VIDEO_KEY);
                 int stage = video ? STAGE_MENU : STAGE_AVATAR;
                 // The other worker may have taken (or failed) the same key since it was queued, or a
                 // Subscriptions response answered it.
@@ -344,9 +364,6 @@ public final class ChannelAvatars {
                     }
                 } else {
                     menu = video ? sVideoMenus.remove(key) : null;
-                    if (video && menu == null) {
-                        continue;
-                    }
                     sInFlight.add(key);
                 }
             }
@@ -354,12 +371,31 @@ public final class ChannelAvatars {
                 SystemClock.sleep(pauseMs);
                 continue;
             }
-            if (menu != null) {
+            if (video) {
                 lookupVideo(key, menu);
             } else {
                 lookupChannel(key);
             }
         }
+    }
+
+    /** The channel a video belongs to, by the video's id alone. Null when its page names none. */
+    private static String loadOwner(String videoId) throws IOException, JSONException {
+        return parseOwner(WebApi.post("next", "videoId", videoId, OWNER_FIELD));
+    }
+
+    static String parseOwner(String json) throws JSONException {
+        JSONArray contents = Json.array(Json.at(new JSONObject(json), "contents", "twoColumnWatchNextResults",
+                "results", "results"), "contents");
+        for (int i = 0; i < contents.length(); i++) {
+            JSONObject owner = Json.at(contents.optJSONObject(i), "videoSecondaryInfoRenderer", "owner",
+                    "videoOwnerRenderer", "navigationEndpoint", "browseEndpoint");
+            String channelId = owner != null ? owner.optString("browseId") : "";
+            if (channelId.startsWith("UC")) {
+                return channelId;
+            }
+        }
+        return null;
     }
 
     private static void lookupVideo(String key, FeedbackEndpoint menu) {
@@ -368,8 +404,8 @@ public final class ChannelAvatars {
         String channelId = null;
         boolean failed = false;
         try {
-            channelId = contentService().getChannelIdFromMenu(menu);
-        } catch (RuntimeException e) {
+            channelId = menu != null ? contentService().getChannelIdFromMenu(menu) : loadOwner(videoId);
+        } catch (IOException | JSONException | RuntimeException e) {
             failed = true;
             Log.d(TAG, "Channel lookup failed for %s: %s", videoId, e.getMessage());
         }
@@ -389,7 +425,7 @@ public final class ChannelAvatars {
                 }
             }
         }
-        NetPath.log("channel-avatar menu video=" + videoId + " ms=" + tookMs
+        NetPath.log("channel-avatar " + (menu != null ? "menu" : "owner") + " video=" + videoId + " ms=" + tookMs
                 + (failed ? " failed" : " channel=" + channelId));
     }
 

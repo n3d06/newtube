@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- NEWTUBE(touch): press feedback for the Like / Dislike halves, kept inside the 36dp pill while
-     the half itself is a 48dp touch target (see mobile_watch_pill_bg_touch). -->
+     the half itself is a 48dp touch target (see mobile_watch_pill_bg_touch). Straight-edged: the
+     pill they share clips them to its round ends, so nothing is left bare beside the divider. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:insetTop="6dp"
     android:insetBottom="6dp">
@@ -8,7 +9,6 @@
         <item android:id="@android:id/mask">
             <shape android:shape="rectangle">
                 <solid android:color="@android:color/white" />
-                <corners android:radius="20dp" />
             </shape>
         </item>
     </ripple>

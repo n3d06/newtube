@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shimmering loading skeleton for the feed grids: item_video_card itself, with bars for its text
-     (CardSkeletonView), inset like the grid. Shown only while a section loads into an EMPTY grid -
-     never over content (returning to already-loaded content stays instant). -->
-<com.newtube.mobile.ui.common.CardSkeletonView
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- While a section or a search loads into an EMPTY list; never over content. -->
+<com.newtube.mobile.ui.common.FeedSkeletonView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/mobile_feed_skeleton"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:paddingHorizontal="@dimen/mobile_card_spacing"
-    app:skeletonCard="@layout/item_video_card"
-    app:skeletonGrid="true" />
+    android:background="?attr/newtubeColorBackground"
+    app:skeletonGrid="true"
+    app:skeletonRow="@layout/item_mobile_skeleton_card"
+    app:skeletonRows="4" />

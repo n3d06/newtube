@@ -22,18 +22,19 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.newtube.mobile.ui.browse.VideoCardAdapter;
+import com.newtube.mobile.ui.common.ChannelAvatars;
 
 /**
- * Compact single-column "up next / related" list adapter for the watch page
- * ({@link MobilePlaybackActivity}). Mirrors {@code VideoCardAdapter}'s thumbnail/badge/progress
- * binding (Glide + {@code ClickbaitRemover} + {@code MainUIData} thumb quality) but with a
- * small horizontal row layout ({@code item_mobile_related_video}) instead of a full-width card.
+ * The watch page's two lists of videos ({@link MobilePlaybackActivity}): Up next shows the feed's own
+ * card ({@link VideoCardAdapter.VideoViewHolder}, {@link #setCards}), the queue small horizontal rows
+ * ({@code item_mobile_related_video}).
  *
  * <p>Tapping a row routes the tapped {@link Video} to
  * {@code PlaybackPresenter.onSuggestionItemClicked(Video)} (via the click listener) which both
  * marks queue state and loads/plays the video in the same player.</p>
  */
-public class RelatedVideoAdapter extends ListAdapter<Video, RelatedVideoAdapter.RelatedViewHolder> {
+public class RelatedVideoAdapter extends ListAdapter<Video, RecyclerView.ViewHolder> {
 
     public interface OnRelatedClickListener {
         /**
@@ -58,6 +59,14 @@ public class RelatedVideoAdapter extends ListAdapter<Video, RelatedVideoAdapter.
      */
     private String mCurrentVideoId;
 
+    /** The channel avatar of a card arrived or changed. */
+    private static final Object PAYLOAD_AVATAR = new Object();
+    private boolean mCards;
+    private VideoCardAdapter.OnVideoLongClickListener mMenuListener;
+    private VideoCardAdapter.OnVideoClickListener mChannelListener;
+    /** Held here; ChannelAvatars holds it weakly, so it goes away with this adapter. */
+    private final ChannelAvatars.Listener mAvatarListener = this::onAvatarsChanged;
+
     public RelatedVideoAdapter(OnRelatedClickListener clickListener) {
         this(clickListener, null, 0);
     }
@@ -69,6 +78,27 @@ public class RelatedVideoAdapter extends ListAdapter<Video, RelatedVideoAdapter.
         mClickListener = clickListener;
         mPressListener = pressIntentMs > 0 ? pressListener : null;
         mPressIntentMs = pressIntentMs;
+    }
+
+    /** The feed's cards instead of rows, with their menu and channel avatar. Before the first bind. */
+    public void setCards(VideoCardAdapter.OnVideoLongClickListener onMenu,
+            VideoCardAdapter.OnVideoClickListener onChannel) {
+        mCards = true;
+        mMenuListener = onMenu;
+        mChannelListener = onChannel;
+        ChannelAvatars.addListener(mAvatarListener);
+    }
+
+    private void onAvatarsChanged(java.util.Set<String> ids) {
+        boolean all = ids.contains(ChannelAvatars.ALL);
+        java.util.List<Video> current = getCurrentList();
+        for (int i = 0; i < current.size(); i++) {
+            Video video = current.get(i);
+            String channelId = ChannelAvatars.channelIdOf(video);
+            if (all || ids.contains(video.videoId) || channelId != null && ids.contains(channelId)) {
+                notifyItemChanged(i, PAYLOAD_AVATAR);
+            }
+        }
     }
 
     /**
@@ -125,24 +155,92 @@ public class RelatedVideoAdapter extends ListAdapter<Video, RelatedVideoAdapter.
 
     @NonNull
     @Override
-    public RelatedViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.item_mobile_related_video, parent, false);
-        return new RelatedViewHolder(view, mClickListener, mPressListener, mPressIntentMs);
+    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+        if (!mCards) {
+            return new RelatedViewHolder(inflater.inflate(R.layout.item_mobile_related_video, parent, false),
+                    mClickListener, mPressListener, mPressIntentMs);
+        }
+        View view = inflater.inflate(R.layout.item_video_card, parent, false);
+        VideoCardAdapter.VideoViewHolder card = new VideoCardAdapter.VideoViewHolder(view, null);
+        ImageView thumbnail = view.findViewById(R.id.video_thumbnail);
+        // Not the card's own click: that prepares the morph from a feed into the player.
+        view.setOnClickListener(v -> {
+            Video video = videoOf(card);
+            if (video != null && mClickListener != null) {
+                mClickListener.onRelatedClick(video, thumbnail);
+            }
+        });
+        if (mPressListener != null) {
+            observePress(view, mPressIntentMs, () -> {
+                Video video = videoOf(card);
+                if (video != null) {
+                    mPressListener.onRelatedPress(video);
+                }
+            });
+        }
+        return card;
+    }
+
+    @androidx.annotation.Nullable
+    private Video videoOf(RecyclerView.ViewHolder holder) {
+        int position = holder.getBindingAdapterPosition();
+        return position >= 0 && position < getItemCount() ? getItem(position) : null;
     }
 
     @Override
-    public void onBindViewHolder(@NonNull RelatedViewHolder holder, int position) {
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         Video video = getItem(position);
+        if (holder instanceof VideoCardAdapter.VideoViewHolder) {
+            VideoCardAdapter.VideoViewHolder card = (VideoCardAdapter.VideoViewHolder) holder;
+            card.bind(video, mMenuListener);
+            card.bindChannelAvatar(mChannelListener);
+            return;
+        }
         boolean isCurrent = mCurrentVideoId != null && video != null
                 && mCurrentVideoId.equals(video.videoId);
-        holder.bind(video, isCurrent);
+        ((RelatedViewHolder) holder).bind(video, isCurrent);
     }
 
     @Override
-    public void onViewRecycled(@NonNull RelatedViewHolder holder) {
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position,
+            @NonNull java.util.List<Object> payloads) {
+        if (payloads.size() == 1 && payloads.get(0) == PAYLOAD_AVATAR
+                && holder instanceof VideoCardAdapter.VideoViewHolder) {
+            ((VideoCardAdapter.VideoViewHolder) holder).bindChannelAvatar(mChannelListener);
+        } else {
+            super.onBindViewHolder(holder, position, payloads);
+        }
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull RecyclerView.ViewHolder holder) {
         super.onViewRecycled(holder);
-        holder.unbind();
+        if (holder instanceof VideoCardAdapter.VideoViewHolder) {
+            ((VideoCardAdapter.VideoViewHolder) holder).unbind();
+        } else {
+            ((RelatedViewHolder) holder).unbind();
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility") // observes only; the row's click still runs
+    private static void observePress(View view, long pressIntentMs, Runnable onPress) {
+        PressIntentDetector detector = new PressIntentDetector(
+                android.view.ViewConfiguration.get(view.getContext()).getScaledTouchSlop(),
+                pressIntentMs,
+                new PressIntentDetector.Scheduler() {
+                    @Override
+                    public void postDelayed(Runnable task, long delayMs) {
+                        view.postDelayed(task, delayMs);
+                    }
+
+                    @Override
+                    public void remove(Runnable task) {
+                        view.removeCallbacks(task);
+                    }
+                },
+                onPress);
+        view.setOnTouchListener((v, event) -> detector.onTouch(event));
     }
 
     static class RelatedViewHolder extends RecyclerView.ViewHolder {
@@ -153,7 +251,6 @@ public class RelatedVideoAdapter extends ListAdapter<Video, RelatedVideoAdapter.
         private final TextView mSubtitle;
         private Video mVideo;
 
-        @SuppressLint("ClickableViewAccessibility") // observes only; the row's click still runs
         RelatedViewHolder(@NonNull View itemView, OnRelatedClickListener clickListener,
                 @androidx.annotation.Nullable OnRelatedPressListener pressListener, long pressIntentMs) {
             super(itemView);
@@ -171,26 +268,11 @@ public class RelatedVideoAdapter extends ListAdapter<Video, RelatedVideoAdapter.
             });
 
             if (pressListener != null) {
-                PressIntentDetector detector = new PressIntentDetector(
-                        android.view.ViewConfiguration.get(itemView.getContext()).getScaledTouchSlop(),
-                        pressIntentMs,
-                        new PressIntentDetector.Scheduler() {
-                            @Override
-                            public void postDelayed(Runnable task, long delayMs) {
-                                itemView.postDelayed(task, delayMs);
-                            }
-
-                            @Override
-                            public void remove(Runnable task) {
-                                itemView.removeCallbacks(task);
-                            }
-                        },
-                        () -> {
-                            if (mVideo != null) {
-                                pressListener.onRelatedPress(mVideo);
-                            }
-                        });
-                itemView.setOnTouchListener((v, event) -> detector.onTouch(event));
+                observePress(itemView, pressIntentMs, () -> {
+                    if (mVideo != null) {
+                        pressListener.onRelatedPress(mVideo);
+                    }
+                });
             }
         }
 

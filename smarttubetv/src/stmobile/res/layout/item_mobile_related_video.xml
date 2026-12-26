@@ -24,7 +24,7 @@
         android:layout_width="@dimen/mobile_watch_related_thumb_width"
         android:layout_height="@dimen/mobile_watch_related_thumb_height"
         app:cardBackgroundColor="@color/mobile_color_placeholder"
-        app:cardCornerRadius="10dp"
+        app:cardCornerRadius="8dp"
         app:cardElevation="0dp">
 
         <ImageView
@@ -84,7 +84,7 @@
         <!-- Single subtitle line: "Channel • views • date" (Video.getSecondTitle()). The former
              separate channel byline was dropped - it duplicated the channel token already at the
              head of this line (see RelatedVideoAdapter.bind). -->
-        <TextView
+        <com.newtube.mobile.ui.common.MetaTextView
             android:id="@+id/related_subtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

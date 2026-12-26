@@ -9,7 +9,6 @@
     <string name="mobile_settings_search_kw_start_screen">mở ứng dụng thẻ mặc định trang chủ khởi động start home</string>
     <string name="mobile_settings_search_kw_interface_size">tỷ lệ thu phóng phông chữ cỡ chữ mật độ to hơn nhỏ hơn scale zoom font</string>
     <string name="mobile_settings_search_kw_scroll_away_bars">tự động ẩn thanh trên thanh dưới thanh điều hướng cuộn hide bar scroll</string>
-    <string name="mobile_settings_search_kw_hide_scrollbar">thanh cuộn vạch cuộn mép ẩn scrollbar</string>
     <string name="mobile_settings_search_kw_tabs">thanh dưới mục điều hướng khám phá tab</string>
     <string name="mobile_settings_search_kw_bottom_bar_labels">nhãn chữ tên ẩn biểu tượng thanh dưới thanh điều hướng tab names icons</string>
     <string name="mobile_settings_search_kw_hidden">ẩn đã xem lọc sắp tới công chiếu trực tiếp hide filter</string>

@@ -127,6 +127,7 @@ public class MobileThemeTest {
         assertEquals(0xFF000000, ThemeMode.color(black, R.attr.newtubeColorNavigationBar));
         assertEquals(0xFF000000, ThemeMode.color(black, R.attr.newtubeColorField));
         assertEquals(0xFF121212, ThemeMode.color(black, R.attr.newtubeColorSurface));
+        assertEquals(0xFF000000, ThemeMode.color(black, R.attr.newtubeColorSheet));
         assertEquals(0xFF121212, ThemeMode.color(black, R.attr.newtubeColorCard));
         // What the framework and Material read: window, colorBackground, the sheets' colorSurface.
         TypedArray a = black.obtainStyledAttributes(new int[] {android.R.attr.windowBackground,
@@ -232,7 +233,7 @@ public class MobileThemeTest {
     }
 
     private static int cardColor(Context context) {
-        android.graphics.drawable.RippleDrawable card = (android.graphics.drawable.RippleDrawable)
+        android.graphics.drawable.LayerDrawable card = (android.graphics.drawable.LayerDrawable)
                 ContextCompat.getDrawable(context, R.drawable.bg_watch_card);
         android.graphics.drawable.GradientDrawable shape =
                 (android.graphics.drawable.GradientDrawable) card.getDrawable(0);

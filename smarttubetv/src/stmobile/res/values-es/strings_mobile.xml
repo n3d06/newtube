@@ -5,6 +5,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="mobile_nav_you">Tú</string>
     <string name="mobile_you_explore">Explorar</string>
+    <string name="mobile_you_watched">Historial</string>
 
     <!-- Upstream es translation says "REGISTRARSE" (= create an account) on every sign-in
          button - wrong action. App-module resources override the library's, so fix it here
@@ -31,8 +32,8 @@
     <string name="mobile_signin_step1_title">Toca “Continuar con Google”</string>
     <string name="mobile_signin_step1_caption">La página de Google se abre aquí mismo.</string>
     <string name="mobile_signin_step2_title">Elige tu cuenta y permite el acceso</string>
-    <string name="mobile_signin_step2_caption">La página puede mencionar una TV u otro dispositivo — es normal: NewTube inicia sesión igual que una TV, así tu contraseña nunca pasa por la app.</string>
-    <string name="mobile_signin_step3_title">Vuelve a NewTube</string>
+    <string name="mobile_signin_step2_caption">La página puede mencionar una TV u otro dispositivo — es normal: uTube inicia sesión igual que una TV, así tu contraseña nunca pasa por la app.</string>
+    <string name="mobile_signin_step3_title">Vuelve a uTube</string>
     <string name="mobile_signin_step3_caption">La sesión se completa sola — no hay que hacer nada más.</string>
     <string name="mobile_signin_code_label">Google mostrará este código — comprueba que coincide:</string>
     <string name="mobile_signin_copy_hint">Toca el código para copiarlo</string>
@@ -88,6 +89,7 @@
     <string name="mobile_watch_related">A continuación</string>
     <string name="mobile_watch_offline">Sin conexión</string>
     <string name="mobile_watch_description">Descripción</string>
+    <string name="mobile_watch_more">más</string>
     <string name="mobile_watch_queue_from">Reproduciendo de %1$s</string>
     <string name="mobile_watch_queue_fallback">la cola</string>
     <string name="mobile_watch_queue_now_playing">Reproduciendo ahora</string>
@@ -166,9 +168,7 @@
     <string name="mobile_comments_load_error">No se han podido cargar los comentarios.</string>
     <string name="mobile_comments_replies_load_error">No se han podido cargar las respuestas.</string>
     <string name="mobile_comments_sort_top">Destacados</string>
-    <string name="mobile_comments_sort_top_hint">Los que más gustan primero</string>
     <string name="mobile_comments_sort_newest">Más recientes</string>
-    <string name="mobile_comments_sort_newest_hint">Puede incluir spam</string>
     <string name="mobile_comments_sort_description">Ordenar comentarios: %1$s</string>
     <string name="mobile_comments_close">Cerrar comentarios</string>
     <string name="mobile_comments_back">Volver a los comentarios</string>
@@ -373,13 +373,13 @@
 
     <!-- NEWTUBE(update-flow) -->
     <string name="mobile_update_checking">Buscando actualizaciones…</string>
-    <string name="mobile_update_up_to_date">NewTube está actualizado</string>
+    <string name="mobile_update_up_to_date">uTube está actualizado</string>
     <string name="mobile_update_version">Versión %1$s</string>
     <string name="mobile_update_check_failed_title">No se han podido buscar actualizaciones</string>
     <string name="mobile_update_check_failed_body">Comprueba la conexión y vuelve a intentarlo.</string>
     <string name="mobile_update_available_title">Actualización disponible</string>
-    <string name="mobile_update_app_version">NewTube %1$s</string>
-    <string name="mobile_update_app_version_size">NewTube %1$s · %2$s</string>
+    <string name="mobile_update_app_version">uTube %1$s</string>
+    <string name="mobile_update_app_version_size">uTube %1$s · %2$s</string>
     <string name="mobile_update_metered">Estás usando datos móviles.</string>
     <string name="mobile_update_whats_new_in">Novedades de la %1$s</string>
     <string name="mobile_update_release_notes">Notas completas de la versión</string>
@@ -389,26 +389,26 @@
     <string name="mobile_update_progress">%1$s de %2$s</string>
     <string name="mobile_update_cancel">Cancelar</string>
     <string name="mobile_update_download_failed_title">La descarga no ha terminado</string>
-    <string name="mobile_update_download_failed_body">Vuelve a intentarlo o descarga NewTube %1$s desde GitHub.</string>
+    <string name="mobile_update_download_failed_body">Vuelve a intentarlo o descarga uTube %1$s desde GitHub.</string>
     <string name="mobile_update_install_failed_title">No se ha podido abrir el instalador</string>
     <string name="mobile_update_github">Abrir GitHub</string>
     <string name="mobile_update_try_again">Volver a intentarlo</string>
     <string name="mobile_update_ready_title">Lista para instalar</string>
     <string name="mobile_update_install">Instalar</string>
-    <string name="mobile_update_permission_title">Permite que NewTube instale actualizaciones</string>
+    <string name="mobile_update_permission_title">Permite que uTube instale actualizaciones</string>
     <string name="mobile_update_permission_body">Android lo pregunta una sola vez. En la siguiente pantalla, activa «Permitir desde esta fuente» y vuelve: la actualización se instala al momento.</string>
     <string name="mobile_update_open_settings">Abrir ajustes</string>
     <string name="mobile_update_not_now">Ahora no</string>
     <string name="mobile_update_done">Listo</string>
     <string name="mobile_update_whats_new">Novedades</string>
-    <string name="mobile_update_updated">Actualizado a NewTube %1$s</string>
+    <string name="mobile_update_updated">Actualizado a uTube %1$s</string>
     <string name="mobile_update_downloaded">Actualización descargada</string>
     <string name="mobile_update_row_available">Actualización disponible</string>
     <string name="mobile_update_row_downloading">Descargando la actualización</string>
-    <string name="mobile_update_row_downloading_percent">NewTube %1$s · %2$d%%</string>
+    <string name="mobile_update_row_downloading_percent">uTube %1$s · %2$d%%</string>
     <string name="mobile_update_row_ready">Actualización lista para instalar</string>
     <string name="mobile_update_channel_name">Actualizaciones de la app</string>
-    <string name="mobile_update_channel_desc">Descarga de una actualización de NewTube</string>
+    <string name="mobile_update_channel_desc">Descarga de una actualización de uTube</string>
     <string name="mobile_theme">Tema</string>
     <string name="mobile_theme_system">Predeterminado del sistema</string>
     <string name="mobile_theme_light">Claro</string>
@@ -416,15 +416,28 @@
     <string name="mobile_theme_pure_black">Negro puro</string>
     <string name="mobile_theme_pure_black_summary">Negro en lugar de gris oscuro cuando la app está en oscuro. Ahorra batería en pantallas OLED</string>
 
-    <string name="mobile_about_star">Dale una estrella a NewTube en GitHub</string>
+    <string name="mobile_about_star">Dale una estrella a uTube en GitHub</string>
     <string name="mobile_about_star_desc">Libre y de código abierto. Una estrella ayuda a que otros lo encuentren</string>
-    <string name="mobile_about_share">Compartir NewTube</string>
+    <string name="mobile_about_share">Compartir uTube</string>
     <string name="mobile_about_share_desc">Envía el enlace a quien le pueda gustar</string>
-    <string name="mobile_about_share_text">NewTube, un cliente de YouTube para móviles basado en SmartTube: %1$s</string>
+    <string name="mobile_about_share_text">uTube, un cliente de YouTube para móviles basado en SmartTube: %1$s</string>
     <string name="sabr_vod_option">Preferir SABR aunque haya enlaces (experimental; próximo vídeo)</string>
     <string name="sabr_vod_stopped">Se ha detenido la reproducción SABR experimental. Pulsa reproducir para reintentar o desactiva SABR en Ajustes.</string>
     <!-- The channel row on top of Subscriptions -->
     <string name="mobile_channels_all">Todos</string>
     <string name="mobile_channel_view">Ver canal</string>
     <string name="mobile_channel_new_videos">%1$s, vídeos nuevos</string>
+    <!-- The "All subscriptions" page -->
+    <string name="mobile_channels_page_title">Todas las suscripciones</string>
+    <string name="mobile_channels_sort_title">Ordenar por</string>
+    <string name="mobile_channels_sort_relevant">Más relevantes</string>
+    <string name="mobile_channels_sort_new">Actividad reciente</string>
+    <string name="mobile_channels_sort_name">A–Z</string>
+    <string name="mobile_channel_bell">Notificaciones de %1$s</string>
+    <string name="mobile_channel_bell_all">Todas</string>
+    <string name="mobile_channel_bell_personalized">Personalizadas</string>
+    <string name="mobile_channel_bell_none">Ninguna</string>
+    <string name="mobile_channel_bell_failed">No se han podido cargar las notificaciones de este canal</string>
+    <string name="mobile_channel_post_like">Me gusta la publicación</string>
+    <string name="mobile_channel_post_sign_in_to_like">Inicia sesión para dar me gusta a las publicaciones</string>
 </resources>

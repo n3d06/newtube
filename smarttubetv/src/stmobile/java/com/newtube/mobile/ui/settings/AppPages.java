@@ -79,10 +79,6 @@ final class AppPages {
                 context.getString(R.string.mobile_settings_scroll_away_bars_summary),
                 mainUIData::isScrollAwayBarsEnabled, mainUIData::setScrollAwayBarsEnabled));
 
-        rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_hide_scrollbar),
-                context.getString(R.string.mobile_settings_hide_scrollbar_summary),
-                mainUIData::isScrollbarHidden, mainUIData::setScrollbarHidden));
-
         rows.add(SettingsRow.toggle(context.getString(R.string.mobile_settings_voice_search),
                 context.getString(R.string.mobile_settings_voice_search_summary),
                 searchData::isInstantVoiceSearchEnabled, searchData::setInstantVoiceSearchEnabled));

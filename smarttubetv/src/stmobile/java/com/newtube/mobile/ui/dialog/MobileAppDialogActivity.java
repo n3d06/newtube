@@ -1,5 +1,6 @@
 package com.newtube.mobile.ui.dialog;
 
+import android.annotation.SuppressLint;
 import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.os.Build;
@@ -111,13 +112,14 @@ public class MobileAppDialogActivity extends MobileActivity implements AppDialog
     }
 
     private AppDialogPresenter mPresenter;
-    private FrameLayout mRoot;
+    private SheetDragLayout mRoot;
     private View mScrim;
     private LinearLayout mContent;
     private View mHandle;
     private MaxHeightRecyclerView mRecyclerView;
     private TextView mTitleView;
     private View mToolbar;
+    private View mTitleDivider;
     /** NEWTUBE(sheet-landscape): opened over the player, whose bars it follows (onConfigurationChanged). */
     private boolean mOverPlayer;
     private ImageButton mBackButton;
@@ -239,6 +241,7 @@ public class MobileAppDialogActivity extends MobileActivity implements AppDialog
         mPresenter.onViewInitialized();
     }
 
+    @SuppressLint("ClickableViewAccessibility") // the sheet's empty space has nothing to click
     private void bindViews() {
         mRoot = findViewById(R.id.mobile_dialog_root);
         mScrim = findViewById(R.id.mobile_dialog_scrim);
@@ -247,10 +250,14 @@ public class MobileAppDialogActivity extends MobileActivity implements AppDialog
         mRecyclerView = findViewById(R.id.mobile_dialog_list);
         mTitleView = findViewById(R.id.mobile_dialog_title);
         mToolbar = findViewById(R.id.mobile_dialog_toolbar);
+        mTitleDivider = findViewById(R.id.mobile_dialog_title_divider);
         mBackButton = findViewById(R.id.mobile_dialog_back);
 
         // Sheet mode: tapping the dim scrim dismisses the whole dialog (like a Material sheet).
         mScrim.setOnClickListener(v -> dismissSheet());
+        // The sheet's own empty space keeps its touches: they start a drag, never a scrim tap.
+        mContent.setOnTouchListener((v, event) -> true);
+        mRoot.setUp(mContent, mScrim, mRecyclerView, this::dismissSheet);
 
         ViewCompat.setOnApplyWindowInsetsListener(mRoot, (view, windowInsets) -> {
             mSystemInsets = windowInsets.getInsets(
@@ -367,22 +374,30 @@ public class MobileAppDialogActivity extends MobileActivity implements AppDialog
 
         DialogLevel level = mLevels.get(mLevels.size() - 1);
 
-        mTitleView.setText(level.title);
+        // Repeat mode, Zoom... have no title of their own: their only header becomes the sheet's title,
+        // drawn like every other sheet's (the adapter then leaves the header row out).
+        CharSequence title = DialogRowAdapter.sheetTitle(level.categories, level.title);
+        mTitleView.setText(title);
         // Show the back arrow when it can pop a level. A root-level sheet has no back arrow - the
         // scrim/back dismiss it.
         boolean showBack = canGoBack();
         mBackButton.setVisibility(showBack ? View.VISIBLE : View.GONE);
-        // NEWTUBE(sheet-title): a root sheet without a title (Repeat mode, Zoom: their category
-        // header names them) left the bar as 56dp of blank between the handle and the first row -
+        // NEWTUBE(sheet-title): a root sheet without a title (a plain menu of rows) left the bar as 56dp of blank between the handle and the first row -
         // a fifth of the height over the landscape player.
-        mToolbar.setVisibility(showBack || !TextUtils.isEmpty(level.title) ? View.VISIBLE : View.GONE);
+        // NEWTUBE(menu-icons): the menu of a video starts at its rows, as on YouTube; the video's
+        // title is only spoken.
+        boolean videoMenu = !showBack && DialogRowAdapter.isVideoMenu(level.categories);
+        ViewCompat.setAccessibilityPaneTitle(mContent, videoMenu ? title : null);
+        int titleVisibility = showBack || (!videoMenu && !TextUtils.isEmpty(title)) ? View.VISIBLE : View.GONE;
+        mToolbar.setVisibility(titleVisibility);
+        mTitleDivider.setVisibility(titleVisibility);
         // NEWTUBE(sheet-title): without the arrow the title sat 4dp from the edge while every row
-        // starts at 16dp; line it up with the rows. Beside the arrow, 4dp keeps the usual gap.
+        // starts at 20dp; line it up with the rows. Beside the arrow, 4dp keeps the usual gap.
         mTitleView.setPaddingRelative(
                 getResources().getDimensionPixelSize(showBack
                         ? R.dimen.mobile_dialog_title_inset_with_back : R.dimen.mobile_dialog_title_inset),
                 mTitleView.getPaddingTop(), mTitleView.getPaddingEnd(), mTitleView.getPaddingBottom());
-        mAdapter.submit(level.categories, mRadioOverrides, level.title);
+        mAdapter.submit(level.categories, mRadioOverrides, title);
         RecyclerView.LayoutManager layoutManager = mRecyclerView.getLayoutManager();
         if (scroll == SCROLL_RESTORE && level.listState != null && layoutManager != null) {
             layoutManager.onRestoreInstanceState(level.listState);
@@ -439,6 +454,7 @@ public class MobileAppDialogActivity extends MobileActivity implements AppDialog
         // parked below the window BEFORE its first frame: starting the slide from a post() let the
         // first frame draw it fully open, then jump down and slide up (seen frame by frame on the
         // Pixel 9).
+        mRoot.setDraggable(false);
         mScrim.setAlpha(0f);
         mScrim.animate().alpha(1f).setDuration(Motion.ENTER_MS).setInterpolator(Motion.STANDARD).start();
         mContent.setTranslationY(getResources().getDisplayMetrics().heightPixels);
@@ -452,7 +468,8 @@ public class MobileAppDialogActivity extends MobileActivity implements AppDialog
                 if (!mExiting) {
                     mContent.setTranslationY(mContent.getHeight());
                     mContent.animate().translationY(0f).setDuration(Motion.ENTER_MS)
-                            .setInterpolator(Motion.EMPHASIZED_DECELERATE).start();
+                            .setInterpolator(Motion.EMPHASIZED_DECELERATE)
+                            .withEndAction(() -> mRoot.setDraggable(!mExiting)).start();
                 }
                 // NEWTUBE(sheet-landscape): the player sheet this was opened from leaves now.
                 MobileSheets.notifyCoveringSheetShown();
@@ -467,7 +484,7 @@ public class MobileAppDialogActivity extends MobileActivity implements AppDialog
      * leaves (a tap there is a no-op): passed through, a tap that opened a screen below would be
      * buried by this finish's parent routing a moment later, as in {@link #dismissSheet}.
      */
-    private boolean animateSheetExit() {
+    private boolean animateSheetExit(long durationMs) {
         if (mExiting) {
             return true;
         }
@@ -476,10 +493,11 @@ public class MobileAppDialogActivity extends MobileActivity implements AppDialog
             return false;
         }
         mExiting = true;
+        mRoot.setDraggable(false);
         mScrim.animate().cancel();
-        mScrim.animate().alpha(0f).setDuration(Motion.EXIT_MS).setInterpolator(Motion.STANDARD).start();
+        mScrim.animate().alpha(0f).setDuration(durationMs).setInterpolator(Motion.STANDARD).start();
         mContent.animate().cancel();
-        mContent.animate().translationY(mContent.getHeight()).setDuration(Motion.EXIT_MS)
+        mContent.animate().translationY(mContent.getHeight()).setDuration(durationMs)
                 .setInterpolator(Motion.EMPHASIZED_ACCELERATE)
                 .withEndAction(this::finishAfterExit).start();
         return true;
@@ -581,6 +599,10 @@ public class MobileAppDialogActivity extends MobileActivity implements AppDialog
      * Home on the emulator).
      */
     private void dismissSheet() {
+        dismissSheet(Motion.EXIT_MS);
+    }
+
+    private void dismissSheet(long durationMs) {
         if (mExiting) {
             return;
         }
@@ -588,7 +610,7 @@ public class MobileAppDialogActivity extends MobileActivity implements AppDialog
             mPresenter.onFinish();
         }
         mLevels.clear();
-        if (!animateSheetExit()) {
+        if (!animateSheetExit(durationMs)) {
             super.finish();
         }
     }

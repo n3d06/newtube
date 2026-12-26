@@ -43,6 +43,7 @@
         <item name="newtubeColorBackgroundScrim">@color/mobile_color_background_scrim</item>
         <item name="newtubeColorField">@color/mobile_color_field</item>
         <item name="newtubeColorSurface">@color/mobile_color_surface</item>
+        <item name="newtubeColorSheet">@color/mobile_color_surface</item>
         <item name="newtubeColorCard">@color/mobile_color_card</item>
         <item name="newtubeColorCommentParent">@color/mobile_color_comment_parent</item>
         <item name="android:colorBackground">?attr/newtubeColorBackground</item>
@@ -133,7 +134,7 @@
       lays this over a screen's theme before its window and views exist - and so under every
       sheet, dialog and menu opened from it, whose themes are copies of the screen's - whenever
       the screen is on the dark side (Dark, or System default while the system is dark). The page
-      goes #000000; sheets, dialogs and cards stay one step off black (#121212) so they keep an
+      goes #000000 and so do the sheets; dialogs and cards stay one step off black (#121212) so they keep an
       edge. The light side never gets it. Only the attributes of attrs_mobile.xml change.
     -->
     <style name="ThemeOverlay.NewTube.PureBlack" parent="">
@@ -143,6 +144,7 @@
         <item name="newtubeColorBackgroundScrim">@color/mobile_pure_black_background_scrim</item>
         <item name="newtubeColorField">@color/mobile_pure_black_background</item>
         <item name="newtubeColorSurface">@color/mobile_pure_black_surface</item>
+        <item name="newtubeColorSheet">@color/mobile_pure_black_background</item>
         <item name="newtubeColorCard">@color/mobile_pure_black_surface</item>
         <item name="newtubeColorCommentParent">@color/mobile_pure_black_surface</item>
     </style>
@@ -162,13 +164,67 @@
       the colour runs under the gesture bar to the display edge.
     -->
     <style name="Widget.NewTube.BottomSheet" parent="Widget.MaterialComponents.BottomSheet.Modal">
-        <item name="backgroundTint">?attr/newtubeColorSurface</item>
+        <item name="backgroundTint">?attr/newtubeColorSheet</item>
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.NewTube.BottomSheet</item>
         <!-- NEWTUBE(sheet-landscape): MaterialComponents squares an EXPANDED sheet's corners
              (Material3 turns this off), so every sheet that opened fully - the gear and its More
              level - had square corners and the pickers that opened at their peek round ones.
              Only a sheet that reaches the top of the screen squares off now, as Material 3. -->
         <item name="shouldRemoveExpandedCorners">false</item>
+    </style>
+
+    <!-- A chip that filters a list (item_mobile_filter_chip); select it with setSelected(). -->
+    <style name="Widget.NewTube.FilterChip" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:background">@drawable/bg_mobile_filter_chip</item>
+        <item name="android:stateListAnimator">@animator/press_dim</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingHorizontal">12dp</item>
+        <item name="android:paddingVertical">8dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/mobile_filter_chip_text</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- What every sheet starts with: the drag handle, the title and the line under it. -->
+    <style name="Widget.NewTube.SheetHandle" parent="">
+        <item name="android:layout_width">36dp</item>
+        <item name="android:layout_height">4dp</item>
+        <item name="android:layout_gravity">center_horizontal</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:background">@drawable/bg_mobile_sheet_handle</item>
+    </style>
+
+    <style name="Widget.NewTube.SheetTitle" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingHorizontal">20dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">12dp</item>
+        <item name="android:textColor">@color/mobile_color_on_surface</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="Widget.NewTube.SheetDivider" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:background">@color/mobile_color_divider</item>
+    </style>
+
+    <!-- Loading spinners: thin, like the player's. -->
+    <style name="Widget.NewTube.Spinner" parent="Widget.MaterialComponents.CircularProgressIndicator">
+        <item name="android:indeterminate">true</item>
+        <item name="indicatorColor">@color/mobile_color_on_surface</item>
+        <item name="indicatorSize">48dp</item>
+        <item name="trackThickness">2.5dp</item>
+    </style>
+
+    <style name="Widget.NewTube.Spinner.Small">
+        <item name="indicatorSize">20dp</item>
+        <item name="trackThickness">2dp</item>
     </style>
 
     <style name="ShapeAppearance.NewTube.BottomSheet" parent="">
@@ -405,18 +461,19 @@
          the comments stay readable above it (and on the emulator a dim came and went as the
          keyboard moved the window). A tap outside still closes it. -->
     <style name="MobileCommentComposer" parent="Theme.NewTube">
-        <item name="android:windowIsFloating">true</item>
+        <!-- The whole screen, see-through, and still: the bar inside moves with the keyboard. -->
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowIsTranslucent">true</item>
         <item name="windowNoTitle">true</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:backgroundDimEnabled">false</item>
-        <item name="android:windowCloseOnTouchOutside">true</item>
         <item name="android:windowSoftInputMode">adjustResize|stateAlwaysVisible</item>
-        <item name="android:windowAnimationStyle">@android:style/Animation.InputMethod</item>
+        <item name="android:windowAnimationStyle">@null</item>
     </style>
 
-    <!-- NEWTUBE(comments-panel): rows of the Top / Newest menu (mobile_comments_sort_menu). -->
+    <!-- NEWTUBE(comments-panel): rows of a comment's menu (mobile_comment_menu). -->
     <style name="MobileCommentsSortRow">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
@@ -431,43 +488,11 @@
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
     </style>
-    <style name="MobileCommentsSortCheck">
-        <item name="android:layout_width">20dp</item>
-        <item name="android:layout_height">20dp</item>
-        <item name="android:layout_marginEnd">16dp</item>
-        <item name="android:src">@drawable/ic_mobile_check</item>
-        <item name="android:contentDescription">@null</item>
-    </style>
-    <style name="MobileCommentsSortText">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_weight">1</item>
-        <item name="android:orientation">vertical</item>
-    </style>
     <style name="MobileCommentsSortTitle">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textColor">@color/mobile_color_on_surface</item>
         <item name="android:textSize">15sp</item>
-    </style>
-    <style name="MobileCommentsSortHint">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:textColor">@color/mobile_color_on_surface_secondary</item>
-        <item name="android:textSize">12sp</item>
-    </style>
-
-    <!-- NEWTUBE(comments-panel): comment loading rows (item_mobile_comment_skeleton). A line is a
-         weighted bar + spacer so the bars keep their share of the column at any width. -->
-    <style name="MobileSkeletonCommentLine">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">10sp</item>
-        <item name="android:orientation">horizontal</item>
-    </style>
-    <style name="MobileSkeletonCommentBar">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">match_parent</item>
-        <item name="android:background">@drawable/bg_skeleton_block</item>
     </style>
 
 </resources>

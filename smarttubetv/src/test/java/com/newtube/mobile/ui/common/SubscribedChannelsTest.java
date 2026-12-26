@@ -61,6 +61,45 @@ public class SubscribedChannelsTest {
         assertTrue(SubscribedChannels.fromJson(null).isEmpty());
     }
 
+    @Test
+    public void thePageSortsWithoutLosingYouTubesOrder() {
+        List<Channel> row = SubscribedChannels.newFirst(SubscribedChannels.fromVideos(Arrays.asList(
+                item("C", null, false), item("a", null, true), item("B", null, false)), null));
+        assertEquals("CaB", names(SubscribedChannels.sorted(row, SubscribedChannels.SORT_RELEVANT)));
+        assertEquals("aCB", names(SubscribedChannels.sorted(row, SubscribedChannels.SORT_NEW)));
+        assertEquals("aBC", names(SubscribedChannels.sorted(row, SubscribedChannels.SORT_NAME)));
+    }
+
+    @Test
+    public void aHandleIsReadFromTheChannelsAddress() throws Exception {
+        assertEquals("@KIẾN", ChannelHandles.parse("{\"metadata\":{\"channelMetadataRenderer\":"
+                + "{\"vanityChannelUrl\":\"http://www.youtube.com/@KI%E1%BA%BEN\"}}}"));
+        assertNull(ChannelHandles.parse("{}"));
+    }
+
+    @Test
+    public void aVideosOwnerIsReadFromItsWatchPage() throws Exception {
+        assertEquals("UCx", ChannelAvatars.parseOwner("{\"contents\":{\"twoColumnWatchNextResults\":{\"results\":"
+                + "{\"results\":{\"contents\":[{},{\"videoSecondaryInfoRenderer\":{\"owner\":{\"videoOwnerRenderer\":"
+                + "{\"navigationEndpoint\":{\"browseEndpoint\":{\"browseId\":\"UCx\"}}}}}},{}]}}}}}"));
+        assertNull(ChannelAvatars.parseOwner("{}"));
+    }
+
+    @Test
+    public void youTubesNamesForLanguages() {
+        assertEquals("vi", WebApi.language(new java.util.Locale("vi", "VN")));
+        assertEquals("id", WebApi.language(new java.util.Locale("in")));
+        assertEquals("zh-TW", WebApi.language(java.util.Locale.TAIWAN));
+    }
+
+    private static String names(List<Channel> channels) {
+        StringBuilder names = new StringBuilder();
+        for (Channel channel : channels) {
+            names.append(channel.name);
+        }
+        return names.toString();
+    }
+
     private static Video item(String title, String avatar, boolean hasNew) {
         Video video = new Video();
         video.title = title;

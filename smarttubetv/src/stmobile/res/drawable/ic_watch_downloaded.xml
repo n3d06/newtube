@@ -7,6 +7,9 @@
     android:viewportHeight="24"
     android:tint="@color/mobile_color_on_surface">
     <path
-        android:fillColor="@android:color/white"
-        android:pathData="M5,18h14v2H5v-2zM19,9.5l-1.41,-1.41L11.17,14.5 7.41,10.74 6,12.16l5.17,5.17L19,9.5z" />
+        android:pathData="M6.5,10.5L10.5,14.5L18,7M4,21H20"
+        android:strokeWidth="1.8"
+        android:strokeColor="@android:color/white"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

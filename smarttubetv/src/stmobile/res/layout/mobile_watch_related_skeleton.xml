@@ -1,10 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shimmering loading skeleton shown under "Up next" while related videos are still being
-     fetched: item_mobile_related_video itself, with bars for its text (CardSkeletonView). -->
-<com.newtube.mobile.ui.common.CardSkeletonView
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- "Up next" while it loads: two cards the shape of item_video_card. -->
+<com.newtube.mobile.ui.common.SkeletonView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/mobile_watch_related_skeleton"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    app:skeletonCard="@layout/item_mobile_related_video" />
+    android:background="?attr/newtubeColorBackground">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <include layout="@layout/item_mobile_skeleton_card" />
+
+        <include layout="@layout/item_mobile_skeleton_card" />
+
+    </LinearLayout>
+
+</com.newtube.mobile.ui.common.SkeletonView>

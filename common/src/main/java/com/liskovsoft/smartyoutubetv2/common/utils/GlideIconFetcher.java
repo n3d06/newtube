@@ -6,7 +6,6 @@ import android.graphics.drawable.Drawable;
 import androidx.annotation.NonNull;
 
 import com.bumptech.glide.Glide;
-import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.transition.Transition;
 
@@ -35,15 +34,17 @@ public class GlideIconFetcher {
 
             if (url == null) {
                 result.set(index, null);
-                counter.incrementAndGet();
+
+                // Cached icons are delivered inside into(), so this can be the last one.
+                if (counter.incrementAndGet() == iconUrls.size()) {
+                    onFetch.onDone(result);
+                }
                 continue;
             }
 
             Glide.with(context)
                     .load(url)
                     .circleCrop()
-                    .diskCacheStrategy(DiskCacheStrategy.NONE)
-                    .skipMemoryCache(true)
                     .into(new CustomTarget<Drawable>() {
                         @Override
                         public void onResourceReady(@NonNull Drawable resource, Transition<? super Drawable> transition) {

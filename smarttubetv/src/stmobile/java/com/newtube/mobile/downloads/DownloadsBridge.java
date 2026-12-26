@@ -100,6 +100,7 @@ public final class DownloadsBridge implements VideoDownloads.Handler {
                 card.downloadId = item.id;
                 card.title = item.title;
                 card.author = item.author;
+                card.channelId = item.channelId;
                 mCards.put(item.id, card);
             }
         }

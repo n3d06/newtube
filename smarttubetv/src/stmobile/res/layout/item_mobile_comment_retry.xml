@@ -23,7 +23,7 @@
         android:id="@+id/comment_retry"
         android:layout_width="wrap_content"
         android:layout_height="48dp"
-        android:background="@drawable/bg_comment_action"
+        android:stateListAnimator="@animator/press_dim"
         android:clickable="true"
         android:focusable="true"
         android:fontFamily="sans-serif-medium"

@@ -38,6 +38,8 @@ public final class DownloadItem {
      * 1.15.1): those re-resolve to the original track and restart their audio part.
      */
     @Nullable public volatile String audioTrack;
+    /** For the card's avatar. Null = not recorded (older items): ChannelAvatars looks it up. */
+    @Nullable public volatile String channelId;
     public final long createdAt;
 
     public volatile int state = STATE_QUEUED;
@@ -125,6 +127,7 @@ public final class DownloadItem {
         json.putOpt("videoItag", videoItag);
         json.putOpt("audioItag", audioItag);
         json.putOpt("audioTrack", audioTrack);
+        json.putOpt("channelId", channelId);
         json.put("createdAt", createdAt);
         json.put("state", state);
         json.put("bytesDone", bytesDone);
@@ -144,6 +147,7 @@ public final class DownloadItem {
                 optString(json, "qualityLabel"), optString(json, "videoItag"), optString(json, "audioItag"),
                 json.optLong("createdAt", 0));
         item.audioTrack = optString(json, "audioTrack");
+        item.channelId = optString(json, "channelId");
         item.state = json.optInt("state", STATE_FAILED);
         item.bytesDone = json.optLong("bytesDone", 0);
         item.bytesTotal = json.optLong("bytesTotal", -1);

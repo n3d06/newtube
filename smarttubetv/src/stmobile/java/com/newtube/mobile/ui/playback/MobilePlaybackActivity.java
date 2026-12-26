@@ -55,6 +55,7 @@ import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.widget.NestedScrollView;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -63,12 +64,13 @@ import com.bumptech.glide.load.DecodeFormat;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
-import com.google.android.material.button.MaterialButton;
 import com.liskovsoft.smartyoutubetv2.tv.BuildConfig;
 import com.liskovsoft.mediaserviceinterfaces.LiveChatService;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata;
+import com.liskovsoft.mediaserviceinterfaces.data.NotificationState;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
+import com.liskovsoft.youtubeapi.service.YouTubeSignInService;
 import io.reactivex.rxjava3.disposables.Disposable;
 
 import com.github.vkay94.dtpv3.DoubleTapPlayerView;
@@ -98,6 +100,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.SeekBarSegme
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.PlaybackPresenter;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.SearchPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.settings.SubtitleSettingsPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.BrowseView;
 import com.liskovsoft.smartyoutubetv2.common.app.views.PlaybackView;
@@ -127,6 +130,11 @@ import com.newtube.mobile.downloads.DownloadMenu;
 import com.newtube.mobile.downloads.DownloadOption;
 import com.newtube.mobile.downloads.DownloadRegistry;
 import com.newtube.mobile.SessionWarmup;
+import com.newtube.mobile.ui.common.SubscribedChannels;
+import com.newtube.mobile.ui.common.MobileGrid;
+import com.newtube.mobile.ui.common.ChannelHandles;
+import com.newtube.mobile.ui.common.ChannelAvatars;
+import com.newtube.mobile.ui.browse.ChannelBellSheet;
 import com.newtube.mobile.ui.common.FrameGate;
 import com.newtube.mobile.ui.common.Haptics;
 import com.newtube.mobile.ui.common.MagneticDrag;
@@ -256,8 +264,6 @@ public class MobilePlaybackActivity extends MobileActivity
     private TextView mWatchTitle;
     private TextView mWatchMeta;
     private View mWatchMetaRow;
-    private ImageView mWatchExpand;
-    private TextView mWatchDescription;
     private View mWatchLike;
     private ImageView mWatchLikeIcon;
     private TextView mWatchLikeCount;
@@ -273,10 +279,21 @@ public class MobilePlaybackActivity extends MobileActivity
     private TextView mWatchDownloadLabel;
     private ImageView mWatchAvatar;
     private TextView mWatchChannelName;
-    private TextView mWatchSubs;
-    private MaterialButton mWatchSubscribe;
+    private View mWatchSubscribe;
+    private TextView mWatchSubscribeLabel;
+    private ImageView mWatchBell;
+    private View mWatchBellChevron;
+    private ImageView mWatchComposeAvatar;
+    private ChannelBellSheet mBellSheet;
+    /** The channel as the page knows it: its line shows the handle, the description sheet the rest. */
+    private String mWatchAuthor;
+    private String mWatchSubscribers;
+    private String mWatchChannelId;
+    private String mWatchChannelIcon;
     private TextView mWatchRelatedLabel;
-    private View mRelatedSkeleton;
+    private com.newtube.mobile.ui.common.SkeletonView mRelatedSkeleton;
+    /** Over the actions row until this video's own avatar, subscription and counts are bound. */
+    private com.newtube.mobile.ui.common.SkeletonView mActionsSkeleton;
     private RecyclerView mWatchRelated;
     private RelatedVideoAdapter mRelatedAdapter;
 
@@ -349,7 +366,9 @@ public class MobilePlaybackActivity extends MobileActivity
 
     private Video mWatchVideo;
     private String mWatchVideoId;
-    private boolean mDescriptionExpanded;
+    private String mWatchDescription;
+    /** The open description, closed when the video changes (autoplay). */
+    @Nullable private BottomSheetDialog mDescriptionSheet;
 
     /**
      * Keep the portrait video box tied to the width the watch page actually receives. Display
@@ -722,9 +741,8 @@ public class MobilePlaybackActivity extends MobileActivity
         mWatchTitle = findViewById(R.id.mobile_watch_title);
         mWatchMeta = findViewById(R.id.mobile_watch_meta);
         mWatchMetaRow = findViewById(R.id.mobile_watch_meta_row);
-        mWatchExpand = findViewById(R.id.mobile_watch_expand);
-        mWatchDescription = findViewById(R.id.mobile_watch_description);
         mWatchLike = findViewById(R.id.mobile_watch_like);
+        ((View) mWatchLike.getParent()).setClipToOutline(true); // the halves' ripples, to the pill
         mWatchLikeIcon = findViewById(R.id.mobile_watch_like_icon);
         mWatchLikeCount = findViewById(R.id.mobile_watch_like_count);
         mWatchDislike = findViewById(R.id.mobile_watch_dislike);
@@ -739,10 +757,13 @@ public class MobilePlaybackActivity extends MobileActivity
         mWatchDownloadLabel = findViewById(R.id.mobile_watch_download_label);
         mWatchAvatar = findViewById(R.id.mobile_watch_avatar);
         mWatchChannelName = findViewById(R.id.mobile_watch_channel_name);
-        mWatchSubs = findViewById(R.id.mobile_watch_subs);
         mWatchSubscribe = findViewById(R.id.mobile_watch_subscribe);
+        mWatchSubscribeLabel = findViewById(R.id.mobile_watch_subscribe_label);
+        mWatchBell = findViewById(R.id.mobile_watch_bell);
+        mWatchBellChevron = findViewById(R.id.mobile_watch_bell_chevron);
         mWatchRelatedLabel = findViewById(R.id.mobile_watch_related_label);
         mRelatedSkeleton = findViewById(R.id.mobile_watch_related_skeleton);
+        mActionsSkeleton = findViewById(R.id.mobile_watch_actions_skeleton);
         mWatchRelated = findViewById(R.id.mobile_watch_related);
         mQueueCard = findViewById(R.id.mobile_watch_queue_card);
         mQueueHeader = findViewById(R.id.mobile_watch_queue_header);
@@ -1011,16 +1032,17 @@ public class MobilePlaybackActivity extends MobileActivity
         long touchPrefetchMs = com.newtube.mobile.player.SwitchExperiments.touchPrefetchStillMs();
         mRelatedAdapter = new RelatedVideoAdapter(this::onRelatedClicked,
                 touchPrefetchMs > 0 ? this::onRelatedPressed : null, touchPrefetchMs);
-        mWatchRelated.setLayoutManager(new LinearLayoutManager(this));
+        mRelatedAdapter.setCards(this::onRelatedMenu, this::onRelatedChannelClicked);
+        mWatchRelated.setLayoutManager(new GridLayoutManager(this, MobileGrid.computeSpanCount(this)));
         mWatchRelated.setNestedScrollingEnabled(false);
         mWatchRelated.setHasFixedSize(false);
         // NEWTUBE(watch-jump): no add/remove fade. The rows' first frame was an alpha-0 fade-in
-        // start drawn in the same pass that hid the skeleton, and on a busy main thread (binding a
+        // start drawn in the same pass that hid the spinner, and on a busy main thread (binding a
         // dozen rows while the video starts) that empty frame stayed up ~1 s.
         mWatchRelated.setItemAnimator(null);
         mWatchRelated.setAdapter(mRelatedAdapter);
 
-        // Queue list: same row layout and same click routing as Up next, but it scrolls INSIDE the
+        // Queue list: small rows with the same click routing as Up next, and it scrolls INSIDE the
         // card (nested scrolling on + a max height) so a long playlist can't push the rest of the
         // watch page off the bottom. Rows are re-bound on every video change, so no fixed size.
         mQueueAdapter = new RelatedVideoAdapter(this::onRelatedClicked);
@@ -1030,8 +1052,8 @@ public class MobilePlaybackActivity extends MobileActivity
         mQueueList.setMaxHeight(Math.round(getResources().getDisplayMetrics().heightPixels * 0.5f));
         mQueueHeader.setOnClickListener(v -> toggleQueueExpanded());
 
-        // Expandable description (tap the views/date row or chevron).
-        mWatchMetaRow.setOnClickListener(v -> toggleDescription());
+        // Description sheet (tap the title or the line under it).
+        mWatchMetaRow.setOnClickListener(v -> showDescriptionSheet());
 
         // Actions row. Like/Dislike/Subscribe go through the presenter's onButtonClicked vocabulary
         // (R.id.action_*); the controller flips the visual state back via setButtonState. Share fires
@@ -1049,6 +1071,21 @@ public class MobilePlaybackActivity extends MobileActivity
             }
         });
         mWatchSubscribe.setOnClickListener(v -> onSubscribeTapped());
+        SubscribedChannels.init(this);
+        mBellSheet = new ChannelBellSheet(this, new ChannelBellSheet.Listener() {
+            @Override
+            public void onBellChanged(SubscribedChannels.Channel channel) {
+                updateButtonVisual(R.id.action_subscribe, getButtonState(R.id.action_subscribe));
+            }
+
+            @Override
+            public void onUnsubscribe(SubscribedChannels.Channel channel) {
+                if (Helpers.equals(channel.id, mWatchChannelId)
+                        && getButtonState(R.id.action_subscribe) == BUTTON_ON) {
+                    toggleSubscription();
+                }
+            }
+        });
         mWatchShare.setOnClickListener(v -> shareCurrentVideo());
         // Save opens the same add/remove-from-playlist sheet as gear -> More -> Save to playlist.
         mWatchSave.setOnClickListener(v -> {
@@ -1060,19 +1097,22 @@ public class MobilePlaybackActivity extends MobileActivity
         mWatchDownload.setOnClickListener(v -> onDownloadTapped());
         DownloadRegistry.instance(this).addListener(mDownloadsListener);
 
-        // Channel row (avatar + name/subs) opens the channel page; the Subscribe button inside
-        // the row keeps its own click. ChannelPresenter resolves the channelId from metadata
+        // The avatar opens the channel page. ChannelPresenter resolves the channelId from metadata
         // when the Video doesn't carry one yet, so this works right after a cold open too.
-        View channelRow = findViewById(R.id.mobile_watch_channel_row);
-        if (channelRow != null) {
-            channelRow.setOnClickListener(v -> openCurrentChannel());
-        }
+        mWatchAvatar.setOnClickListener(v -> openCurrentChannel());
 
         // Comments open the panel over the watch page; live chat opens its bottom sheet. The
         // panel is created here, after the player's back handler, so its own is asked first.
         mCommentsPanel = new CommentsPanel(this, findViewById(R.id.mobile_comments_panel), mCommentsHost);
         if (mWatchCommentsEntry != null) {
             mWatchCommentsEntry.setOnClickListener(v -> onCommentsEntryClicked());
+            // The panel's own compose row as a picture: the card around it takes the tap.
+            View compose = findViewById(R.id.mobile_watch_compose);
+            compose.setClickable(false);
+            compose.setFocusable(false);
+            compose.findViewById(R.id.comment_compose_field)
+                    .setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            mWatchComposeAvatar = compose.findViewById(R.id.comment_compose_avatar);
         }
         if (mWatchChatEntry != null) {
             mWatchChatEntry.setOnClickListener(v -> onChatEntryClicked());
@@ -1142,6 +1182,10 @@ public class MobilePlaybackActivity extends MobileActivity
             }
             if (mWatchScroll != null) {
                 mWatchScroll.setVisibility(View.VISIBLE);
+            }
+            if (mWatchRelated != null && mWatchRelated.getLayoutManager() instanceof GridLayoutManager) {
+                ((GridLayoutManager) mWatchRelated.getLayoutManager())
+                        .setSpanCount(MobileGrid.computeSpanCount(config));
             }
             if (mCommentsPanel != null) {
                 mCommentsPanel.setSuspended(false);
@@ -1455,9 +1499,6 @@ public class MobilePlaybackActivity extends MobileActivity
     @Override
     protected void onResume() {
         super.onResume();
-        if (mWatchScroll != null) {
-            mWatchScroll.setVerticalScrollBarEnabled(!MainUIData.instance(this).isScrollbarHidden());
-        }
 
         PlayerTransitionBridge.LaunchSnapshot launch = PlayerTransitionBridge.take();
 
@@ -1705,9 +1746,10 @@ public class MobilePlaybackActivity extends MobileActivity
         cancelAutoHide();
         mOrientationHandBack.disarm();
         updateOrientationHandBackListener();
-        hideRelatedSkeleton(); // cancels the pulse animator + pending timeout
+        hideRelatedSkeleton(); // cancels the pending timeout
         Utils.removeCallbacks(mReleaseImageRequests);
         Utils.removeCallbacks(mReleaseWatchMetadata);
+        Utils.removeCallbacks(mRevealActions);
         Utils.removeCallbacks(mPrefetchComments);
         if (mCommentsPanel != null) {
             mCommentsPanel.release();
@@ -3277,7 +3319,7 @@ public class MobilePlaybackActivity extends MobileActivity
             addMenuRow(content, sheet, R.drawable.ic_player_quality,
                     R.string.mobile_player_quality, currentDirectCastQualityLabel(), true,
                     this::showDirectCastQualitySheet);
-            addMenuRow(content, sheet, R.drawable.ic_player_cc,
+            addMenuRow(content, sheet, R.drawable.ic_player_cc_off,
                     R.string.mobile_player_subtitles,
                     getString(R.string.mobile_cast_subtitles_need_tv_app), true,
                     this::confirmSwitchDirectCastForSubtitles);
@@ -3286,7 +3328,7 @@ public class MobilePlaybackActivity extends MobileActivity
                     R.string.mobile_player_quality,
                     getString(R.string.mobile_cast_quality_tv_remote), false,
                     () -> showCastSnackbar(R.string.mobile_cast_quality_receiver_help));
-            addMenuRow(content, sheet, R.drawable.ic_player_cc,
+            addMenuRow(content, sheet, R.drawable.ic_player_cc_off,
                     R.string.mobile_player_subtitles, currentReceiverCaptionsLabel(), true,
                     this::showReceiverCaptionsSheet);
         }
@@ -3299,17 +3341,20 @@ public class MobilePlaybackActivity extends MobileActivity
         TextView title = new TextView(this);
         title.setText(titleRes);
         title.setTextColor(getColorInt(R.color.mobile_color_on_surface));
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
-        title.setPadding(dp(20), dp(4), dp(20), dp(4));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setPadding(dp(20), dp(2), dp(20), dp(4));
         content.addView(title);
 
         TextView summary = new TextView(this);
         summary.setText(summaryRes);
         summary.setTextColor(getColorInt(R.color.mobile_color_on_surface_secondary));
         summary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        summary.setPadding(dp(20), 0, dp(20), dp(10));
+        summary.setPadding(dp(20), 0, dp(20), dp(12));
         content.addView(summary);
+
+        View divider = new View(this);
+        divider.setBackgroundColor(getColorInt(R.color.mobile_color_divider));
+        content.addView(divider, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
     }
 
     private String currentDirectCastQualityLabel() {
@@ -4061,7 +4106,7 @@ public class MobilePlaybackActivity extends MobileActivity
                     true, this::showAudioTrackSheet);
         }
         // Captions: the native captions sheet (same target as long-pressing the overlay CC button).
-        addMenuRow(content, sheet, R.drawable.ic_player_cc, R.string.mobile_player_subtitles,
+        addMenuRow(content, sheet, R.drawable.ic_player_cc_off, R.string.mobile_player_subtitles,
                 currentCaptionsLabel(), true, this::showCaptionsSheet);
         // Speed: the native preset sheet; the exhaustive TV dialog nests behind its "More speeds".
         addMenuRow(content, sheet, R.drawable.ic_player_speed, R.string.mobile_player_speed,
@@ -4219,6 +4264,9 @@ public class MobilePlaybackActivity extends MobileActivity
             }
         }
         mShownSheets.clear();
+        if (mBellSheet != null) {
+            mBellSheet.dismiss();
+        }
     }
 
     /**
@@ -4339,14 +4387,14 @@ public class MobilePlaybackActivity extends MobileActivity
         row.setFocusable(true);
         row.setBackgroundResource(resolveSelectableItemBackground());
         // 48dp, the pickers' row (item_mobile_quality_row) and the official app's.
-        row.setPadding(dp(20), dp(13), dp(16), dp(13));
+        row.setPadding(dp(20), dp(13), dp(20), dp(13));
         row.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(iconRes);
         icon.setColorFilter(getColorInt(R.color.mobile_color_on_surface));
-        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(22), dp(22));
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(24), dp(24));
         iconLp.setMarginEnd(dp(20));
         icon.setLayoutParams(iconLp);
         row.addView(icon);
@@ -6607,13 +6655,13 @@ public class MobilePlaybackActivity extends MobileActivity
                 mWatchRelatedLabel.setVisibility(View.VISIBLE);
             }
             // A new video is loading: the video itself starts first (by design), so show the
-            // pulsing "up next" skeleton until the related feed lands.
+            // "up next" skeleton until the related feed lands.
             showRelatedSkeleton();
         });
     }
 
     /**
-     * LOADING SKELETON: pulsing placeholder rows under "Up next" while the related feed loads.
+     * LOADING SKELETON: under "Up next" while the related feed loads.
      * The video deliberately starts before the page content (all fetches are parallelized), so the
      * skeleton communicates "this part is on its way" instead of leaving dead space. Hidden the
      * moment real rows land ({@link #rebuildRelatedList}) or after a safety timeout (no related).
@@ -6645,9 +6693,6 @@ public class MobilePlaybackActivity extends MobileActivity
         if (mCommentsKey == null && mWatchCommentsEntry != null) {
             mWatchCommentsEntry.setVisibility(View.GONE);
         }
-        if (TextUtils.isEmpty(mWatchSubs.getText())) {
-            mWatchSubs.setVisibility(View.GONE);
-        }
         if (offline) {
             if (isCountUnset(mWatchLikeCount)) {
                 mWatchLikeCount.setVisibility(View.GONE);
@@ -6662,7 +6707,7 @@ public class MobilePlaybackActivity extends MobileActivity
         if (mRelatedSkeleton == null) {
             return;
         }
-        mRelatedSkeleton.setVisibility(View.VISIBLE); // it shimmers itself (ShimmerLinearLayout)
+        mRelatedSkeleton.show();
         Utils.removeCallbacks(mHideSkeletonTimeout);
         Utils.postDelayed(mHideSkeletonTimeout, SKELETON_TIMEOUT_MS);
     }
@@ -6670,9 +6715,21 @@ public class MobilePlaybackActivity extends MobileActivity
     private void hideRelatedSkeleton() {
         Utils.removeCallbacks(mHideSkeletonTimeout);
         if (mRelatedSkeleton != null) {
-            mRelatedSkeleton.setVisibility(View.GONE);
+            mRelatedSkeleton.reveal();
         }
     }
+
+    private void showActionsSkeleton() {
+        Utils.removeCallbacks(mRevealActions);
+        if (!com.liskovsoft.smartyoutubetv2.common.utils.LoadFailure.hasValidatedNetwork(this)) {
+            mActionsSkeleton.reveal(); // a download played offline: no details will come
+            return;
+        }
+        mActionsSkeleton.show();
+        Utils.postDelayed(mRevealActions, WATCH_METADATA_TIMEOUT_MS);
+    }
+
+    private final Runnable mRevealActions = () -> mActionsSkeleton.reveal();
 
     @Override
     public void showSuggestions(boolean show) {
@@ -6720,6 +6777,7 @@ public class MobilePlaybackActivity extends MobileActivity
     @Override
     public void setChannelIcon(String iconUrl) {
         runOnUiThread(() -> {
+            mWatchChannelIcon = iconUrl;
             if (mWatchAvatar == null) {
                 return;
             }
@@ -7151,6 +7209,17 @@ public class MobilePlaybackActivity extends MobileActivity
         }
     }
 
+    /** The height a sheet may take to stop at the bottom of the video in portrait; 0 = no cap. */
+    private int sheetHeightUnderVideo() {
+        if (isLandscape() || mVideoArea == null) {
+            return 0;
+        }
+        int[] location = new int[2];
+        mVideoArea.getLocationInWindow(location);
+        int belowVideo = getWindow().getDecorView().getHeight() - (location[1] + mVideoArea.getHeight());
+        return belowVideo >= dp(240) ? belowVideo : 0;
+    }
+
     /**
      * The Chapters list over the player. In portrait it stops at the bottom of the video, like the
      * comments panel, so the chapter being picked stays in view; fullscreen gets the usual sheet.
@@ -7161,20 +7230,10 @@ public class MobilePlaybackActivity extends MobileActivity
         }
         cancelAutoHide();
 
-        int maxHeightPx = 0;
-        if (!isLandscape() && mVideoArea != null) {
-            int[] location = new int[2];
-            mVideoArea.getLocationInWindow(location);
-            int belowVideo = getWindow().getDecorView().getHeight() - (location[1] + mVideoArea.getHeight());
-            if (belowVideo >= dp(240)) {
-                maxHeightPx = belowVideo;
-            }
-        }
-
         releaseImageRequests("chapters-sheet"); // like the chat sheet: its frames are what's on screen now
         long positionMs = mExoPlayerController != null ? mExoPlayerController.getPositionMs() : 0;
         BottomSheetDialog dialog = ChaptersSheet.create(this, mChapterVideos, chapterIndexAt(positionMs),
-                maxHeightPx, chapter -> seekFromList(chapter.startTimeMs, CHAPTER_SEEK_PARAMETERS));
+                sheetHeightUnderVideo(), chapter -> seekFromList(chapter.startTimeMs, CHAPTER_SEEK_PARAMETERS));
         dialog.setOnDismissListener(d -> {
             if (mChaptersSheet == d) {
                 mChaptersSheet = null;
@@ -7808,6 +7867,7 @@ public class MobilePlaybackActivity extends MobileActivity
             Utils.postDelayed(mReleaseWatchMetadata, WATCH_METADATA_TIMEOUT_MS);
             clearSuggestions();
             resetWatchHeader();
+            showActionsSkeleton();
             // A new video closes the comments panel and forgets the old video's comments.
             Utils.removeCallbacks(mPrefetchComments);
             if (mCommentsPanel != null) {
@@ -7827,11 +7887,16 @@ public class MobilePlaybackActivity extends MobileActivity
         updateDownloadPill();
         // Channel name has the same bare-reload-Video blanking problem as the title above.
         if (isNewVideo || !TextUtils.isEmpty(item.getAuthor())) {
-            mWatchChannelName.setText(item.getAuthor());
+            mWatchAuthor = item.getAuthor();
         }
+        if (isNewVideo || item.channelId != null) {
+            mWatchChannelId = item.channelId;
+        }
+        mWatchChannelName.setText(watchChannelLine());
+        updateWatchAvatarLabel();
 
         // Fallback meta line until the metadata load returns a clean "views • date". The
-        // second-title leads with the channel name, which the channel row right below repeats -
+        // second-title leads with the channel name, which stands right before it on the line -
         // strip it so the line reads "1.4M views • 10 months ago" like YouTube's.
         CharSequence second = item.getSecondTitleFull();
         if (mWatchMeta.length() == 0 && !TextUtils.isEmpty(second)) {
@@ -7857,28 +7922,31 @@ public class MobilePlaybackActivity extends MobileActivity
             mWatchDislikeCount.setText(item.dislikeCount);
         }
         if (!TextUtils.isEmpty(item.subscriberCount)) {
-            mWatchSubs.setText(item.subscriberCount);
-            mWatchSubs.setVisibility(View.VISIBLE);
+            mWatchSubscribers = item.subscriberCount;
         }
         if (!TextUtils.isEmpty(item.description)) {
-            mWatchDescription.setText(item.description);
+            mWatchDescription = item.description;
         }
     }
 
     private void resetWatchHeader() {
-        mDescriptionExpanded = false;
-        mWatchDescription.setVisibility(View.GONE);
-        mWatchDescription.setText(null);
+        mWatchDescription = null;
+        mWatchSubscribers = null;
+        mWatchChannelIcon = null;
+        if (mBellSheet != null) {
+            mBellSheet.dismiss(); // it is the old video's channel
+        }
+        if (mDescriptionSheet != null) {
+            mDescriptionSheet.dismiss();
+            mDescriptionSheet = null;
+        }
         mWatchMeta.setText(null);
-        mWatchMeta.setMaxLines(1);
         mWatchLikeCount.setText(R.string.mobile_watch_count_placeholder);
         mWatchDislikeCount.setText(R.string.mobile_watch_count_placeholder);
-        mWatchSubs.setText(null);
-        // NEWTUBE(watch-jump): INVISIBLE, not GONE - the subscriber line, the Comments row and the
+        // NEWTUBE(watch-jump): shown from the start - the Comments card and the
         // "Up next" label used to pop in as metadata/related landed, pushing the page down ~180dp
         // under the person's thumb. Their space is held from the start; only the rare video that
-        // turns out to have none of them collapses (bindWatchMetadata / onRelatedSkeletonTimeout).
-        mWatchSubs.setVisibility(View.INVISIBLE);
+        // turns out to have neither collapses (bindWatchMetadata / onRelatedSkeletonTimeout).
         mWatchAvatar.setImageResource(R.drawable.ic_watch_channel_placeholder);
         mWatchLikeCount.setVisibility(View.VISIBLE);
         // NEWTUBE(ryd-opt-in): no Return YouTube Dislike, no dislike number - just the thumb, as on YouTube.
@@ -7889,6 +7957,7 @@ public class MobilePlaybackActivity extends MobileActivity
         mLiveChatKey = null;
         if (mWatchCommentsEntry != null) {
             mWatchCommentsEntry.setVisibility(View.VISIBLE); // reserved; see above
+            bindComposeAvatar();
         }
         if (mWatchCommentsCount != null) {
             mWatchCommentsCount.setText(null);
@@ -7990,19 +8059,29 @@ public class MobilePlaybackActivity extends MobileActivity
 
             String description = metadata.getDescription();
             if (!TextUtils.isEmpty(description)) {
-                mWatchDescription.setText(description);
+                mWatchDescription = description;
             }
 
             if (!TextUtils.isEmpty(metadata.getAuthor())) {
-                setWatchTextFaded(mWatchChannelName, metadata.getAuthor());
+                mWatchAuthor = metadata.getAuthor();
+            }
+            if (metadata.getChannelId() != null) {
+                mWatchChannelId = metadata.getChannelId();
+            }
+            setWatchTextFaded(mWatchChannelName, watchChannelLine());
+            updateWatchAvatarLabel();
+            if (mWatchChannelId != null && mWatchChannelId.startsWith("UC")) {
+                ChannelHandles.request(this, mWatchChannelId, channelId -> {
+                    if (channelId.equals(mWatchChannelId) && !isDestroyed()) {
+                        setWatchTextFaded(mWatchChannelName, watchChannelLine());
+                    }
+                });
             }
 
             if (!TextUtils.isEmpty(metadata.getSubscriberCount())) {
-                mWatchSubs.setVisibility(View.VISIBLE); // held INVISIBLE until now (watch-jump)
-                setWatchTextFaded(mWatchSubs, metadata.getSubscriberCount());
-            } else if (TextUtils.isEmpty(mWatchSubs.getText())) {
-                mWatchSubs.setVisibility(View.GONE); // hidden count: release the held line
+                mWatchSubscribers = metadata.getSubscriberCount();
             }
+            rememberBell(metadata);
 
             setChannelIcon(metadata.getAuthorImageUrl());
 
@@ -8047,6 +8126,9 @@ public class MobilePlaybackActivity extends MobileActivity
             if (mWatchChatEntry != null && mLiveChatKey != null) {
                 mWatchChatEntry.setVisibility(View.VISIBLE);
             }
+
+            Utils.removeCallbacks(mRevealActions);
+            mActionsSkeleton.reveal();
         }
     }
 
@@ -8069,6 +8151,58 @@ public class MobilePlaybackActivity extends MobileActivity
         view.animate().alpha(1f).setDuration(Motion.FADE_IN_MS).setInterpolator(Motion.STANDARD).start();
     }
 
+    /** "@handle", or the channel's name while (or if) it has none. */
+    private CharSequence watchChannelLine() {
+        String handle = ChannelHandles.get(this, mWatchChannelId);
+        return handle != null ? handle : mWatchAuthor != null ? mWatchAuthor : "";
+    }
+
+    private void updateWatchAvatarLabel() {
+        mWatchAvatar.setContentDescription(TextUtils.isEmpty(mWatchAuthor) ? getString(R.string.open_channel)
+                : getString(R.string.mobile_card_go_to_channel, mWatchAuthor));
+    }
+
+    /** The channel for its bell; null while unknown, or when it cannot have one. */
+    @Nullable
+    private SubscribedChannels.Channel watchChannel() {
+        if (mWatchChannelId == null || !mWatchChannelId.startsWith("UC")) {
+            return null;
+        }
+        SubscribedChannels.Channel known = SubscribedChannels.find(mWatchChannelId);
+        return known != null ? known : SubscribedChannels.channel(mWatchChannelId,
+                mWatchAuthor != null ? mWatchAuthor : "", mWatchChannelIcon);
+    }
+
+    /** The video's own data names the bell's state: no request of its own for the pill's icon. */
+    private void rememberBell(MediaItemMetadata metadata) {
+        SubscribedChannels.Channel channel = watchChannel();
+        List<NotificationState> states = metadata.getNotificationStates();
+        if (channel == null || !metadata.isSubscribed() || states == null || states.size() != 3
+                || SubscribedChannels.getBell(channel) != -1) { // a kept page may be older than that
+            return;
+        }
+        for (int i = 0; i < states.size(); i++) {
+            if (states.get(i).isSelected()) {
+                SubscribedChannels.setBell(channel, i);
+                return;
+            }
+        }
+    }
+
+    private void bindComposeAvatar() {
+        if (mWatchComposeAvatar == null) {
+            return;
+        }
+        com.liskovsoft.mediaserviceinterfaces.oauth.Account account =
+                YouTubeSignInService.instance().getSelectedAccount();
+        String photo = account != null ? account.getAvatarImageUrl() : null;
+        if (TextUtils.isEmpty(photo)) {
+            mWatchComposeAvatar.setImageResource(R.drawable.ic_watch_channel_placeholder);
+        } else {
+            ChannelAvatars.show(mWatchComposeAvatar, photo);
+        }
+    }
+
     private boolean showsDislikeCount() {
         return PlayerTweaksData.instance(this).isReturnYouTubeDislikeEnabled();
     }
@@ -8078,24 +8212,46 @@ public class MobilePlaybackActivity extends MobileActivity
         return TextUtils.isEmpty(text) || getString(R.string.mobile_watch_count_placeholder).contentEquals(text);
     }
 
-    private void toggleDescription() {
-        if (TextUtils.isEmpty(mWatchDescription.getText())) {
-            return;
+    private void showDescriptionSheet() {
+        boolean isLoading = mRelatedSkeleton != null && mRelatedSkeleton.isLoading();
+        if (TextUtils.isEmpty(mWatchDescription) && isLoading || mDescriptionSheet != null) {
+            return; // a video without one still has its whole title to show
         }
 
-        mDescriptionExpanded = !mDescriptionExpanded;
-        // Smooth expand/collapse: animate the content column's layout change and spin the
-        // chevron, instead of the block just popping in.
-        ViewGroup content = (ViewGroup) mWatchDescription.getParent();
-        if (content != null) {
-            androidx.transition.TransitionManager.beginDelayedTransition(content,
-                    new androidx.transition.AutoTransition().setDuration(180));
+        StringBuilder meta = new StringBuilder();
+        if (!TextUtils.isEmpty(mWatchAuthor)) {
+            meta.append(mWatchAuthor);
         }
-        mWatchDescription.setVisibility(mDescriptionExpanded ? View.VISIBLE : View.GONE);
-        // Expanded: let the views/date line wrap so long localized dates (e.g. "29 de des. 2019"
-        // behind a wordy label) are fully readable instead of ellipsized.
-        mWatchMeta.setMaxLines(mDescriptionExpanded ? Integer.MAX_VALUE : 1);
-        mWatchExpand.animate().rotation(mDescriptionExpanded ? 180f : 0f).setDuration(180).start();
+        if (!TextUtils.isEmpty(mWatchSubscribers)) {
+            meta.append(meta.length() > 0 ? com.newtube.mobile.ui.common.MetaSeparator.DOT : "")
+                    .append(mWatchSubscribers);
+        }
+        // A live stream has none of those numbers on YouTube either: its line says how many watch.
+        boolean hasFacts = mWatchVideo != null && !mWatchVideo.isLive;
+        BottomSheetDialog dialog = DescriptionSheet.create(this, mWatchTitle.getText(), meta, mWatchMeta.getText(),
+                hasFacts ? mWatchVideoId : null,
+                mWatchDescription != null ? mWatchDescription : "", sheetHeightUnderVideo(),
+                mExoPlayerController != null ? mExoPlayerController.getDurationMs() : 0,
+                new DescriptionSheet.Listener() {
+                    @Override
+                    public void onTimestampClicked(long positionMs) {
+                        seekFromList(positionMs, null);
+                    }
+
+                    @Override
+                    public void onHashtagClicked(String hashtag) {
+                        // The video goes on in the mini player, as when a channel is opened.
+                        MiniPlayerBridge.prepareNavigation(MobilePlaybackActivity.this);
+                        SearchPresenter.instance(MobilePlaybackActivity.this).startSearch(hashtag);
+                    }
+                });
+        dialog.setOnDismissListener(d -> {
+            if (mDescriptionSheet == d) {
+                mDescriptionSheet = null;
+            }
+        });
+        mDescriptionSheet = dialog;
+        showPlayerSheet(dialog);
     }
 
     /** Route Like / Dislike / Subscribe through the presenter's onButtonClicked vocabulary. */
@@ -8181,12 +8337,24 @@ public class MobilePlaybackActivity extends MobileActivity
         runOnUiThread(() -> WatchActionFeedback.ratingNotSaved(this));
     }
 
-    /** Subscribe/Unsubscribe, confirmed only when the controller actually flipped the state. */
+    /** Subscribed: the bell's sheet, which also unsubscribes. Signed out a subscription has no bell. */
     private void onSubscribeTapped() {
+        SubscribedChannels.Channel channel = watchChannel();
+        if (getButtonState(R.id.action_subscribe) == BUTTON_ON && channel != null
+                && YouTubeSignInService.instance().isSigned()) {
+            mBellSheet.open(channel);
+        } else {
+            toggleSubscription();
+        }
+    }
+
+    /** Subscribe/Unsubscribe, confirmed only when the controller actually flipped the state. */
+    private void toggleSubscription() {
         int before = getButtonState(R.id.action_subscribe);
         onActionButtonClicked(R.id.action_subscribe);
         int after = getButtonState(R.id.action_subscribe); // set synchronously by the controller
         if (after != before) {
+            mBellSheet.forgetStates();
             Haptics.click(mWatchSubscribe);
             Video video = getVideo();
             WatchActionFeedback.confirmSubscription(this, after == BUTTON_ON,
@@ -8220,13 +8388,17 @@ public class MobilePlaybackActivity extends MobileActivity
                 mWatchSaveLabel.setText(on ? R.string.mobile_watch_saved : R.string.mobile_watch_save);
             }
         } else if (buttonId == R.id.action_subscribe && mWatchSubscribe != null) {
-            mWatchSubscribe.setText(on ? R.string.mobile_watch_subscribed : R.string.mobile_watch_subscribe);
             // NEWTUBE(theme): the main-action pill while not subscribed (white on the dark page,
-            // near-black on the light one), the quiet grey once subscribed.
-            mWatchSubscribe.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    getColorInt(on ? R.color.mobile_color_subscribed_button : R.color.mobile_color_inverse_surface)));
-            mWatchSubscribe.setTextColor(getColorInt(on
-                    ? R.color.mobile_color_on_surface : R.color.mobile_color_on_inverse_surface));
+            // near-black on the light one), a quiet one with the bell once subscribed.
+            mWatchSubscribe.setActivated(on);
+            mWatchSubscribe.setContentDescription(getString(on
+                    ? R.string.mobile_watch_subscribed : R.string.mobile_watch_subscribe));
+            mWatchSubscribeLabel.setVisibility(on ? View.GONE : View.VISIBLE);
+            mWatchBell.setVisibility(on ? View.VISIBLE : View.GONE);
+            mWatchBellChevron.setVisibility(on ? View.VISIBLE : View.GONE);
+            SubscribedChannels.Channel channel = watchChannel();
+            mWatchBell.setImageResource(channel != null
+                    ? ChannelBellSheet.icon(channel) : R.drawable.ic_channel_bell);
         }
     }
 
@@ -8372,7 +8544,25 @@ public class MobilePlaybackActivity extends MobileActivity
         }
     }
 
-    /** Watch-page channel row tap → the mobile channel screen. Same routing as the card menu's
+    /** The ⋮ and long press of an Up next card. */
+    private boolean onRelatedMenu(Video video) {
+        if (mPresenter == null || video == null) {
+            return false;
+        }
+        MiniPlayerBridge.prepareNavigation(this); // its "Open channel" keeps the video playing
+        mPresenter.onSuggestionItemLongClicked(video);
+        return true;
+    }
+
+    private void onRelatedChannelClicked(Video video) {
+        if (video == null || !ChannelPresenter.canOpenChannel(video)) {
+            return;
+        }
+        MiniPlayerBridge.prepareNavigation(this);
+        MediaServiceManager.chooseChannelPresenter(this, video);
+    }
+
+    /** Watch-page channel avatar tap → the mobile channel screen. Same routing as the card menu's
      *  "Open channel" entry; playback stays alive behind the channel screen (the pending-view
      *  flag in onUserLeaveHint keeps auto-PiP from hijacking the in-app navigation). */
     private void openCurrentChannel() {
@@ -8468,12 +8658,12 @@ public class MobilePlaybackActivity extends MobileActivity
         bindQueueCard(current, currentId, findQueueGroupId(current));
 
         // Queue rows count as "content landed" too: a playlist whose suggestions are ALL queue
-        // would otherwise leave the Up-next skeleton pulsing until its safety timeout.
+        // would otherwise leave the Up-next skeleton up until its safety timeout.
         // NEWTUBE(watch-jump): hide it once the rows are actually in the list - submitList diffs
         // off the main thread, and hiding before its commit left "Up next" blank for ~1 s.
         submitRelatedWindow(() -> {
             if (!mRelatedVideos.isEmpty() || !mQueueVideos.isEmpty()) {
-                hideRelatedSkeleton(); // real rows are in; stop pulsing
+                hideRelatedSkeleton(); // real rows are in
             }
         });
     }
@@ -8481,11 +8671,11 @@ public class MobilePlaybackActivity extends MobileActivity
     /**
      * How many Up-next rows are bound on open, and how many more each scroll-to-bottom reveals.
      * Bound rows are NOT a preview: this list never recycles, so a bound row is a thumbnail
-     * downloaded whether or not it is ever scrolled into view. Twelve is comfortably more than a
-     * portrait screenful, so the window is never visibly the reason the list ends.
+     * downloaded whether or not it is ever scrolled into view. Six cards are about three times what
+     * fits under the video, so the window is never visibly the reason the list ends.
      */
-    private static final int RELATED_WINDOW_INITIAL = 12;
-    private static final int RELATED_WINDOW_STEP = 12;
+    private static final int RELATED_WINDOW_INITIAL = 6;
+    private static final int RELATED_WINDOW_STEP = 6;
     private int mRelatedWindow = RELATED_WINDOW_INITIAL;
 
     /** Push the currently revealed slice of {@link #mRelatedVideos} into the Up-next adapter. */

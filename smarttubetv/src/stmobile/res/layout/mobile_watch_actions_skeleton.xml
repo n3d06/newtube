@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The actions row while the video's details load: avatar, Subscribe, like and dislike, share,
+     download. 36dp tall in the row's 48dp, where the real ones stand. -->
+<com.newtube.mobile.ui.common.SkeletonView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mobile_watch_actions_skeleton"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/newtubeColorBackground">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/mobile_watch_content_padding">
+
+        <View
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_skeleton_block" />
+
+        <View
+            android:layout_width="88dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_skeleton_block" />
+
+        <View
+            android:layout_width="136dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_skeleton_block" />
+
+        <View
+            android:layout_width="48dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_skeleton_block" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_skeleton_block" />
+
+    </LinearLayout>
+
+</com.newtube.mobile.ui.common.SkeletonView>

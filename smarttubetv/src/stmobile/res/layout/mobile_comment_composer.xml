@@ -19,9 +19,9 @@
 
     <ImageView
         android:id="@+id/comment_composer_avatar"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:layout_marginBottom="10dp"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginBottom="12dp"
         android:contentDescription="@null"
         android:importantForAccessibility="no"
         android:src="@drawable/ic_watch_channel_placeholder" />
@@ -41,7 +41,7 @@
         android:minHeight="48dp"
         android:paddingTop="12dp"
         android:paddingBottom="12dp"
-        android:scrollbars="vertical"
+        android:scrollbars="none"
         android:textColor="@color/mobile_color_on_surface"
         android:textColorHint="@color/mobile_color_on_surface_secondary"
         android:textSize="15sp" />
@@ -54,22 +54,20 @@
             android:id="@+id/comment_composer_send"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@null"
             android:contentDescription="@string/mobile_comments_post"
             android:padding="12dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_comment_send" />
+            android:src="@drawable/ic_comment_send"
+            android:tint="@color/press_icon" />
 
         <com.google.android.material.progressindicator.CircularProgressIndicator
+            style="@style/Widget.NewTube.Spinner.Small"
             android:id="@+id/comment_composer_progress"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:indeterminate="true"
-            android:visibility="gone"
-            app:indicatorColor="@color/mobile_color_on_surface"
-            app:indicatorSize="20dp"
-            app:trackThickness="2dp" />
+            android:visibility="gone" />
 
     </FrameLayout>
 

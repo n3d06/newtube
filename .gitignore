@@ -80,3 +80,6 @@ keystore.properties
 
 # Python bytecode from tools/*.py
 __pycache__/
+
+# resources of this PC only, debug builds (smarttubetv/build.gradle)
+smarttubetv/local-res/

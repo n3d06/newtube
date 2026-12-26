@@ -200,7 +200,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         for (Long menuItem : MainUIData.instance(getContext()).getMenuItemsOrdered()) {
             MenuAction menuAction = mMenuMapping.get(menuItem);
             if (menuAction != null) {
-                menuAction.run();
+                appendMenuItem(menuItem, menuAction);
             }
         }
 
@@ -208,6 +208,16 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
             String title = mVideo != null ? mVideo.getTitle() : null;
             // No need to add author because: 1) This could be a channel card. 2) This info isn't so important.
             mDialogPresenter.showDialog(title);
+        }
+    }
+
+    /** NEWTUBE(menu-icons): the rows an action adds carry its id, so the phone can give them an icon. */
+    private void appendMenuItem(long menuItem, MenuAction menuAction) {
+        mDialogPresenter.setMenuItem(menuItem);
+        try {
+            menuAction.run();
+        } finally {
+            mDialogPresenter.setMenuItem(0);
         }
     }
 
@@ -221,7 +231,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         for (Long menuItem : MainUIData.instance(getContext()).getMenuItemsOrdered()) {
             MenuAction menuAction = mMenuMapping.get(menuItem);
             if (menuAction != null && !menuAction.isAuth()) {
-                menuAction.run();
+                appendMenuItem(menuItem, menuAction);
             }
         }
 

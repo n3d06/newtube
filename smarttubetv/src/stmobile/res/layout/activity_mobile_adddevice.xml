@@ -49,6 +49,7 @@
     </LinearLayout>
 
     <ScrollView
+        android:scrollbars="none"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -59,13 +60,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
-            <ProgressBar
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                style="@style/Widget.NewTube.Spinner"
                 android:id="@+id/mobile_add_device_progress"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:layout_marginTop="64dp"
-                android:indeterminateTint="@color/mobile_color_primary" />
+                android:layout_marginTop="64dp" />
 
             <LinearLayout
                 android:id="@+id/mobile_add_device_content"

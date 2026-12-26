@@ -679,7 +679,7 @@ public class MobileMainApplication extends MainApplication {
         // FEED FIRST-PAINT (mobile-only): emit the Subscriptions grid after ONE /browse instead
         // of blocking behind the TV pre-combine loop (up to 10 serial continuations gathering
         // 60+ items purely so live streams can float over page-1 items — measured 4.6s of blank
-        // skeleton on a roaming link, 4 of the 5 requests spent before anything painted). Page 1
+        // spinner on a roaming link, 4 of the 5 requests spent before anything painted). Page 1
         // keeps its own live-first sort; deeper pages arrive via normal scroll pagination.
         // TV never calls this -> TV keeps the combined-window sort unchanged.
         com.liskovsoft.youtubeapi.browse.v2.BrowseServiceGates.setSkipContinuationPreCombine(true);

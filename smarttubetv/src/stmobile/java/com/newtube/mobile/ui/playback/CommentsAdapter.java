@@ -17,10 +17,8 @@ import android.text.Spanned;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.style.ClickableSpan;
-import android.text.style.ForegroundColorSpan;
 import android.text.style.ReplacementSpan;
 import android.text.style.StyleSpan;
-import android.text.style.TypefaceSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -30,6 +28,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -49,16 +48,15 @@ import java.util.regex.Pattern;
 /**
  * NEWTUBE(comments-panel): the rows of one page of {@link CommentsPanel} - the comments list, or a
  * replies page. In order: the comment a replies page is about and its "N replies" line (replies
- * page only), loading skeletons while the first page is on its way, the comments, and a footer
- * (two skeletons while the next page loads, or a retry row when it failed).
+ * page only), a skeleton while the first page is on its way, the comments, and a footer
+ * (a skeleton while the next page loads, or a retry row when it failed).
  *
  * <p>Rows have stable ids, and a like updates only its own row's like views (a payload), so no
  * avatar reloads and nothing else moves. "Read more" is the text view's own business
  * ({@link CommentTextView}); the entry just remembers it.</p>
  *
- * <p>NEWTUBE(write-comments): an "Add a comment…" / "Add a reply…" row heads each page (after the
- * replies page's comment and label), every comment but the replies page's own has a Reply
- * button, and the person's own comments a ⋮ with Delete.</p>
+ * <p>NEWTUBE(write-comments): every comment but the replies page's own has a Reply button, and a
+ * ⋮ with Copy, and Delete on the person's own comments.</p>
  */
 final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
@@ -70,12 +68,10 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         void onRetry();
 
         // NEWTUBE(write-comments)
-        /** The "Add a comment…" row ({@code reply} = the replies page's "Add a reply…"). */
-        void onComposeClicked(boolean reply);
         void onReplyClicked(Entry entry);
         void onMoreClicked(Entry entry, View anchor);
         void onDeleteClicked(Entry entry);
-        /** The signed-in person wrote it: it gets the ⋮ with Delete. */
+        /** The signed-in person wrote it: its menu has Delete. */
         boolean isOwnComment(Entry entry);
 
         /** The author's avatar: open their channel ({@code channelId} = "@handle", see {@link #authorChannelId}). */
@@ -144,16 +140,18 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     private static final int TYPE_LABEL = 2;
     private static final int TYPE_SKELETON = 3;
     private static final int TYPE_RETRY = 4;
-    private static final int TYPE_COMPOSE = 5;
+
+    private static final Pattern TIMESTAMP = Pattern.compile("\\d{1,3}(?::\\d{2}){1,2}");
 
     static final Object PAYLOAD_LIKE = new Object();
-    private static final int FOOTER_SKELETONS = 2;
+    private static final int FOOTER_SKELETONS = 1;
     private static final long ID_LABEL = -2;
     private static final long ID_RETRY = -3;
-    private static final long ID_COMPOSE = -4;
     private static final long ID_SKELETON_BASE = -100;
 
     private final Listener mListener;
+    /** Likes only show their count, and nothing can be answered. */
+    private final boolean mReadOnly;
     @Nullable
     private Entry mParent;
     @Nullable
@@ -163,13 +161,10 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     private int mFooter = FOOTER_NONE;
     @Nullable
     private String mCreatorHandle;
-    /** The "Add a comment…" row's text; 0 = no such row. */
-    private int mComposeHint;
-    @Nullable
-    private String mComposePhoto;
 
-    CommentsAdapter(Listener listener) {
+    CommentsAdapter(Listener listener, boolean readOnly) {
         mListener = listener;
+        mReadOnly = readOnly;
         setHasStableIds(true);
     }
 
@@ -189,7 +184,7 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         notifyDataSetChanged();
     }
 
-    /** The first page landed: the skeletons leave and the comments fade in where they were. */
+    /** The first page landed: the skeleton leaves and the comments fade in. */
     void showFirstPage(List<Entry> items, int footer) {
         int start = headerCount();
         if (mSkeletons > 0) {
@@ -239,22 +234,6 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
     int getFooter() {
         return mFooter;
-    }
-
-    /** NEWTUBE(write-comments): the page starts with an "Add a comment…" row reading {@code hint}. */
-    void setCompose(int hint) {
-        mComposeHint = hint;
-        notifyDataSetChanged();
-    }
-
-    /** The signed-in person's avatar on the "Add a comment…" row (null = the placeholder). */
-    void setComposePhoto(@Nullable String photo) {
-        if (!Objects.equals(mComposePhoto, photo)) {
-            mComposePhoto = photo;
-            if (mComposeHint != 0) {
-                notifyItemChanged(headerCount() - 1);
-            }
-        }
     }
 
     /** The replies page's "N replies" line (a reply posted to a comment that had none). */
@@ -323,7 +302,7 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     }
 
     private int headerCount() {
-        return (mParent != null ? 2 : 0) + (mComposeHint != 0 ? 1 : 0);
+        return mParent != null ? 2 : 0;
     }
 
     private int footerCount() {
@@ -350,10 +329,7 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     public int getItemViewType(int position) {
         int header = headerCount();
         if (position < header) {
-            if (mParent != null && position < 2) {
-                return position == 0 ? TYPE_PARENT : TYPE_LABEL;
-            }
-            return TYPE_COMPOSE;
+            return position == 0 ? TYPE_PARENT : TYPE_LABEL;
         }
         position -= header;
         if (position < mSkeletons) {
@@ -370,10 +346,7 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     public long getItemId(int position) {
         int header = headerCount();
         if (position < header) {
-            if (mParent != null && position < 2) {
-                return position == 0 ? mParent.id : ID_LABEL;
-            }
-            return ID_COMPOSE;
+            return position == 0 ? mParent.id : ID_LABEL;
         }
         position -= header;
         if (position < mSkeletons) {
@@ -395,20 +368,18 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             case TYPE_LABEL:
                 return new SimpleVH(inflater.inflate(R.layout.item_mobile_comment_label, parent, false));
             case TYPE_SKELETON:
-                return new SkeletonVH(inflater.inflate(R.layout.item_mobile_comment_skeleton, parent, false));
+                com.newtube.mobile.ui.common.SkeletonView skeleton = (com.newtube.mobile.ui.common.SkeletonView)
+                        inflater.inflate(R.layout.item_mobile_comment_skeleton, parent, false);
+                skeleton.show();
+                return new SimpleVH(skeleton);
             case TYPE_RETRY: {
                 SimpleVH holder = new SimpleVH(inflater.inflate(R.layout.item_mobile_comment_retry, parent, false));
                 holder.itemView.findViewById(R.id.comment_retry).setOnClickListener(v -> mListener.onRetry());
                 return holder;
             }
-            case TYPE_COMPOSE: {
-                ComposeVH holder = new ComposeVH(inflater.inflate(R.layout.item_mobile_comment_compose, parent, false));
-                holder.itemView.setOnClickListener(v -> mListener.onComposeClicked(mParent != null));
-                return holder;
-            }
             default:
                 return new CommentVH(inflater.inflate(R.layout.item_mobile_comment, parent, false),
-                        viewType == TYPE_PARENT, mListener);
+                        viewType == TYPE_PARENT, mReadOnly, mListener);
         }
     }
 
@@ -427,8 +398,6 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             } else {
                 comment.bind(entry, mCreatorHandle);
             }
-        } else if (holder instanceof ComposeVH) {
-            ((ComposeVH) holder).bind(mComposeHint, mComposePhoto);
         } else if (getItemViewType(position) == TYPE_LABEL) {
             ((TextView) holder.itemView).setText(mParentLabel);
         } else if (getItemViewType(position) == TYPE_RETRY) {
@@ -443,8 +412,6 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     public void onViewRecycled(@NonNull RecyclerView.ViewHolder holder) {
         if (holder instanceof CommentVH) {
             ((CommentVH) holder).recycle();
-        } else if (holder instanceof ComposeVH) {
-            Glide.with(holder.itemView.getContext()).clear(((ComposeVH) holder).mAvatar);
         }
     }
 
@@ -455,27 +422,6 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     private static final class SimpleVH extends RecyclerView.ViewHolder {
         SimpleVH(@NonNull View itemView) {
             super(itemView);
-        }
-    }
-
-    /** NEWTUBE(write-comments): "Add a comment…" with the signed-in person's avatar. */
-    private static final class ComposeVH extends RecyclerView.ViewHolder {
-        final ImageView mAvatar;
-        private final TextView mField;
-        private final int mAvatarPx;
-
-        ComposeVH(@NonNull View itemView) {
-            super(itemView);
-            mAvatar = itemView.findViewById(R.id.comment_compose_avatar);
-            mField = itemView.findViewById(R.id.comment_compose_field);
-            mAvatarPx = itemView.getResources().getDimensionPixelSize(R.dimen.mobile_comment_avatar);
-        }
-
-        void bind(int hint, @Nullable String photo) {
-            if (hint != 0) {
-                mField.setText(hint);
-            }
-            loadAvatar(mAvatar, photo, mAvatarPx);
         }
     }
 
@@ -496,19 +442,13 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 .into(view);
     }
 
-    /** A comment-shaped loading row; its root shimmers itself (ShimmerLinearLayout). */
-    private static final class SkeletonVH extends RecyclerView.ViewHolder {
-        SkeletonVH(@NonNull View itemView) {
-            super(itemView);
-        }
-    }
-
     static final class CommentVH extends RecyclerView.ViewHolder implements CommentTextView.Listener {
         private static final Pattern AVATAR_SIZE = Pattern.compile("=s\\d+-");
         private static final long LIKE_POP_MS = 260;
         private static final long COUNT_ROLL_MS = 200;
 
         private final boolean mIsParent;
+        private final boolean mReadOnly;
         private final Listener mListener;
         private final ImageView mAvatar;
         private final View mPinned;
@@ -525,7 +465,6 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         private final View mReply;
         private final View mMore;
         private final int mAvatarPx;
-        private final int mHandleColor;
         private final int mCreatorPill;
         private final int mLinkColor;
         @Nullable
@@ -533,9 +472,10 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         @Nullable
         private Animator mLikeAnimator;
 
-        CommentVH(@NonNull View itemView, boolean isParent, Listener listener) {
+        CommentVH(@NonNull View itemView, boolean isParent, boolean readOnly, Listener listener) {
             super(itemView);
             mIsParent = isParent;
+            mReadOnly = readOnly;
             mListener = listener;
             Context context = itemView.getContext();
             mAvatar = itemView.findViewById(R.id.comment_avatar);
@@ -553,7 +493,6 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             mReply = itemView.findViewById(R.id.comment_reply);
             mMore = itemView.findViewById(R.id.comment_more);
             mAvatarPx = context.getResources().getDimensionPixelSize(R.dimen.mobile_comment_avatar);
-            mHandleColor = ContextCompat.getColor(context, R.color.mobile_color_comment_handle);
             mCreatorPill = ContextCompat.getColor(context, R.color.mobile_color_comment_creator_pill);
             mLinkColor = ContextCompat.getColor(context, R.color.mobile_color_link);
 
@@ -571,13 +510,18 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     mListener.onLikeClicked(mEntry);
                 }
             });
+            if (readOnly) {
+                mLike.setOnClickListener(null);
+                mLike.setClickable(false);
+                mLike.setFocusable(false);
+            }
             mReplies.setOnClickListener(v -> {
                 if (mEntry != null) {
                     mListener.onRepliesClicked(mEntry);
                 }
             });
-            // The replies page's own comment is answered from its "Add a reply…" row.
-            mReply.setVisibility(isParent ? View.GONE : View.VISIBLE);
+            // The replies page's own comment is answered from the "Add a reply…" field.
+            mReply.setVisibility(isParent || readOnly ? View.GONE : View.VISIBLE);
             mReply.setOnClickListener(v -> {
                 if (mEntry != null) {
                     mListener.onReplyClicked(mEntry);
@@ -636,7 +580,8 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             if (replies) {
                 mRepliesLabel.setText(entry.replyLabel(context));
             }
-            mMore.setVisibility(mListener.isOwnComment(entry) ? View.VISIBLE : View.GONE);
+            boolean menu = !TextUtils.isEmpty(item.getMessage()) || mListener.isOwnComment(entry);
+            mMore.setVisibility(menu ? View.VISIBLE : View.GONE);
 
             loadAvatar(mAvatar, avatarUrl(item.getAuthorPhoto()), mAvatarPx);
             mAvatar.setClickable(authorChannelId(item) != null);
@@ -650,17 +595,12 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             }
             Context context = itemView.getContext();
             mLikeIcon.setImageResource(entry.liked ? R.drawable.ic_watch_thumb_up : R.drawable.ic_watch_thumb_up_outline);
-            mLikeIcon.setColorFilter(ContextCompat.getColor(context,
-                    entry.liked ? R.color.mobile_color_on_surface : R.color.mobile_color_on_surface_secondary));
-            int countColor = ContextCompat.getColor(context,
-                    entry.liked ? R.color.mobile_color_on_surface : R.color.mobile_color_on_surface_secondary);
-            mLikeCount.setTextColor(countColor);
-            mLikeCountNext.setTextColor(countColor);
+            mLikeIcon.setColorFilter(ContextCompat.getColor(context, R.color.mobile_color_on_surface));
 
             String count = entry.likeCount;
             mLike.setSelected(entry.liked);
             mLike.setContentDescription(TextUtils.isEmpty(count)
-                    ? context.getString(R.string.mobile_comments_like)
+                    ? mReadOnly ? null : context.getString(R.string.mobile_comments_like)
                     : context.getString(R.string.mobile_comment_likes, count));
             ViewCompat.setStateDescription(mLike, entry.liked ? context.getString(R.string.mobile_comments_liked) : null);
 
@@ -775,9 +715,6 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 if (handle.equals(creatorHandle)) {
                     meta.setSpan(new CreatorPillSpan(itemView.getContext(), mCreatorPill), 0, handle.length(),
                             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                } else {
-                    meta.setSpan(new ForegroundColorSpan(mHandleColor), 0, handle.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    meta.setSpan(new TypefaceSpan("sans-serif-medium"), 0, handle.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
             }
             if (!TextUtils.isEmpty(date)) {
@@ -810,9 +747,11 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     return;
                 }
                 Context context = host.getContext();
-                info.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(R.id.comment_like,
-                        context.getString(entry.liked ? R.string.mobile_comments_unlike : R.string.mobile_comments_like)));
-                if (!mIsParent) {
+                if (!mReadOnly) {
+                    info.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(R.id.comment_like,
+                            context.getString(entry.liked ? R.string.mobile_comments_unlike : R.string.mobile_comments_like)));
+                }
+                if (!mIsParent && !mReadOnly) {
                     info.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(R.id.comment_reply,
                             context.getString(R.string.mobile_comments_reply)));
                 }
@@ -924,19 +863,25 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 text.setSpan(new StyleSpan(Typeface.BOLD), span.start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             if (span.isLink()) {
-                text.setSpan(new LinkSpan(span, listener, linkColor), span.start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                text.setSpan(new LinkSpan(span, listener, linkColor,
+                        TIMESTAMP.matcher(message.substring(span.start, end).trim()).matches()), span.start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
         }
         return text;
     }
 
-    /** A link or timestamp in a comment: the app's link blue, no underline, handled by the panel. */
+    /**
+     * A link or timestamp in a comment: the app's link blue, no underline, handled by the panel. A
+     * timestamp ("5:16") stands on a tint of that blue, as in YouTube's app.
+     */
     private static final class LinkSpan extends ClickableSpan {
         private final CommentItem.Span mSpan;
         private final Listener mListener;
         private final int mColor;
+        private final boolean mTimestamp;
 
-        LinkSpan(CommentItem.Span span, Listener listener, int color) {
+        LinkSpan(CommentItem.Span span, Listener listener, int color, boolean timestamp) {
+            mTimestamp = timestamp;
             mSpan = span;
             mListener = listener;
             mColor = color;
@@ -951,6 +896,9 @@ final class CommentsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         public void updateDrawState(@NonNull TextPaint paint) {
             paint.setColor(mColor);
             paint.setUnderlineText(false);
+            if (mTimestamp) {
+                paint.bgColor = ColorUtils.setAlphaComponent(mColor, 0x40);
+            }
         }
     }
 

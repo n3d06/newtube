@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The watch page's subscribe pill, 36dp tall inside its 48dp touch target like the pills beside it:
+     the main action until subscribed, then (activated) one of them. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:drawable="@drawable/mobile_watch_pill_bg_touch"
+        android:state_activated="true" />
+    <item>
+        <inset
+            android:insetTop="6dp"
+            android:insetBottom="6dp">
+            <ripple android:color="@color/mobile_color_inverse_ripple">
+                <item>
+                    <shape android:shape="rectangle">
+                        <solid android:color="@color/mobile_color_inverse_surface" />
+                        <corners android:radius="20dp" />
+                    </shape>
+                </item>
+            </ripple>
+        </inset>
+    </item>
+</selector>

@@ -17,30 +17,17 @@
     android:orientation="vertical"
     android:paddingBottom="12dp">
 
-    <View
-        android:layout_width="36dp"
-        android:layout_height="4dp"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/bg_mobile_sheet_handle" />
+    <View style="@style/Widget.NewTube.SheetHandle" />
 
     <TextView
+        style="@style/Widget.NewTube.SheetTitle"
         android:id="@+id/speed_sheet_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="12dp"
-        android:text="@string/mobile_player_speed"
-        android:textColor="@color/mobile_color_on_surface"
-        android:textSize="16sp" />
+        android:text="@string/mobile_player_speed" />
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/mobile_color_divider" />
+    <View style="@style/Widget.NewTube.SheetDivider" />
 
     <androidx.core.widget.NestedScrollView
+        android:scrollbars="none"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_weight="1"
@@ -63,10 +50,8 @@
     </androidx.core.widget.NestedScrollView>
 
     <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_marginTop="8dp"
-        android:background="@color/mobile_color_divider" />
+        style="@style/Widget.NewTube.SheetDivider"
+        android:layout_marginTop="8dp" />
 
     <LinearLayout
         android:id="@+id/speed_sheet_more"

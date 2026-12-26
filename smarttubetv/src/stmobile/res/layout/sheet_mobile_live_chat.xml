@@ -12,22 +12,16 @@
     android:background="@drawable/bg_mobile_sheet"
     android:orientation="vertical">
 
-    <View
-        android:layout_width="36dp"
-        android:layout_height="4dp"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/bg_mobile_sheet_handle" />
+    <View style="@style/Widget.NewTube.SheetHandle" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingEnd="8dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp">
+        android:paddingStart="20dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="4dp">
 
         <TextView
             android:id="@+id/chat_sheet_title"
@@ -36,23 +30,19 @@
             android:layout_weight="1"
             android:text="@string/mobile_live_chat_title"
             android:textColor="@color/mobile_color_on_surface"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:textSize="16sp" />
 
         <ImageButton
             android:id="@+id/chat_sheet_close"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/mobile_sheet_close"
             android:src="@drawable/ic_sheet_close" />
 
     </LinearLayout>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/mobile_color_divider" />
+    <View style="@style/Widget.NewTube.SheetDivider" />
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -60,6 +50,7 @@
         android:layout_weight="1">
 
         <androidx.recyclerview.widget.RecyclerView
+            android:scrollbars="none"
             android:id="@+id/chat_sheet_list"
             android:layout_width="match_parent"
             android:layout_height="match_parent"

@@ -21,7 +21,7 @@ public final class Motion {
     public static final Interpolator STANDARD_DECELERATE = new PathInterpolator(0f, 0f, 0f, 1f);
     public static final Interpolator STANDARD_ACCELERATE = new PathInterpolator(0.3f, 0f, 1f, 1f);
 
-    /** Content that swaps in place (text, counts, a list replacing its skeleton). */
+    /** Content that swaps in place (text, counts, a list replacing its spinner). */
     public static final long FADE_IN_MS = 150;
     /** Content leaving before other content takes its place (the first half of a fade-through). */
     public static final long FADE_OUT_MS = 90;

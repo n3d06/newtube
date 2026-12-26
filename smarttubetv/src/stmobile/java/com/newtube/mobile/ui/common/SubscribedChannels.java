@@ -36,7 +36,15 @@ public final class SubscribedChannels {
     private static final String TAG = SubscribedChannels.class.getSimpleName();
     private static final String PREFS = "subscribed_channels";
     private static final String KEY_CHANNELS = "channels";
+    private static final String KEY_SORT = "sort";
+    /** + channel id: the bell option last seen or chosen, by its place in YouTube's menu. */
+    private static final String KEY_BELL = "bell:";
     private static final long TTL_MS = 10 * 60 * 1000;
+
+    /** Orders of the "All subscriptions" page. */
+    public static final int SORT_RELEVANT = 0;
+    public static final int SORT_NEW = 1;
+    public static final int SORT_NAME = 2;
 
     public static final class Channel {
         /** Null when the avatar did not tell it; then {@link #source} opens the channel. */
@@ -46,15 +54,22 @@ public final class SubscribedChannels {
         public final boolean hasNew;
         /** The service's own item; null for a channel read from disk. */
         @Nullable final Video source;
+        /** Its place in YouTube's own order. */
+        final int order;
 
         Channel(@Nullable String id, String name, @Nullable String avatarUrl, boolean hasNew, @Nullable Video source) {
+            this(id, name, avatarUrl, hasNew, source, 0);
+        }
+
+        Channel(@Nullable String id, String name, @Nullable String avatarUrl, boolean hasNew, @Nullable Video source,
+                int order) {
             this.id = id;
             this.name = name;
             this.avatarUrl = avatarUrl;
             this.hasNew = hasNew;
             this.source = source;
+            this.order = order;
         }
-
 
         /** The same channel, however old either copy is. */
         public boolean isSame(@Nullable Channel other) {
@@ -109,7 +124,87 @@ public final class SubscribedChannels {
     public static void clear() {
         cancel();
         sLoadedAtMs = -1;
+        if (sPrefs != null) {
+            SharedPreferences.Editor editor = sPrefs.edit();
+            for (String key : sPrefs.getAll().keySet()) {
+                if (key.startsWith(KEY_BELL)) {
+                    editor.remove(key);
+                }
+            }
+            editor.apply();
+        }
         set(Collections.emptyList());
+    }
+
+    public static int getSort() {
+        return sPrefs != null ? sPrefs.getInt(KEY_SORT, SORT_RELEVANT) : SORT_RELEVANT;
+    }
+
+    public static void setSort(int sort) {
+        if (sPrefs != null) {
+            sPrefs.edit().putInt(KEY_SORT, sort).apply();
+        }
+    }
+
+    /** -1 while unknown. */
+    public static int getBell(Channel channel) {
+        return sPrefs != null && channel.id != null ? sPrefs.getInt(KEY_BELL + channel.id, -1) : -1;
+    }
+
+    public static void setBell(Channel channel, int option) {
+        if (sPrefs != null && channel.id != null) {
+            sPrefs.edit().putInt(KEY_BELL + channel.id, option).apply();
+        }
+    }
+
+    @Nullable
+    public static Channel find(String id) {
+        for (Channel channel : sChannels) {
+            if (id.equals(channel.id)) {
+                return channel;
+            }
+        }
+        return null;
+    }
+
+    /** A channel met outside the list. */
+    public static Channel channel(String id, String name, @Nullable String avatarUrl) {
+        return new Channel(id, name, avatarUrl, false, null, Integer.MAX_VALUE);
+    }
+
+    /** Subscribed: listed at once, and the next refresh asks YouTube. */
+    public static void add(Channel added) {
+        cancel(); // an answer already on its way does not list it
+        expire();
+        if (added.id == null || find(added.id) == null) {
+            List<Channel> channels = new ArrayList<>(sChannels);
+            channels.add(added);
+            set(channels);
+        }
+    }
+
+    /** Unsubscribed: gone at once, and the next refresh asks YouTube. */
+    public static void remove(Channel gone) {
+        List<Channel> channels = new ArrayList<>();
+        for (Channel channel : sChannels) {
+            if (!channel.isSame(gone)) {
+                channels.add(channel);
+            }
+        }
+        cancel(); // an answer already on its way still lists it
+        expire();
+        set(channels);
+    }
+
+    public static List<Channel> sorted(List<Channel> channels, int sort) {
+        List<Channel> sorted = new ArrayList<>(channels);
+        if (sort == SORT_NAME) {
+            java.text.Collator collator = java.text.Collator.getInstance();
+            Collections.sort(sorted, (a, b) -> collator.compare(a.name, b.name));
+            return sorted;
+        }
+        Collections.sort(sorted, (a, b) -> Integer.compare(a.order, b.order));
+        return sort == SORT_NEW ? newFirst(sorted) : sorted;
     }
 
     /** The next {@link #refreshIfOld} asks YouTube, however recent the last answer. */
@@ -147,7 +242,7 @@ public final class SubscribedChannels {
         List<Channel> channels = new ArrayList<>(sChannels);
         int index = channels.indexOf(seen);
         if (index >= 0 && seen.hasNew) {
-            channels.set(index, new Channel(seen.id, seen.name, seen.avatarUrl, false, seen.source));
+            channels.set(index, new Channel(seen.id, seen.name, seen.avatarUrl, false, seen.source, seen.order));
             set(channels);
         }
     }
@@ -186,7 +281,7 @@ public final class SubscribedChannels {
                 }
                 String avatar = video.cardImageUrl;
                 String id = video.channelId != null ? video.channelId : idsByAvatar.get(ChannelAvatars.sized(avatar, 1));
-                channels.add(new Channel(id, name, avatar, video.hasNewContent, video));
+                channels.add(new Channel(id, name, avatar, video.hasNewContent, video, channels.size()));
             }
         }
         return channels;
@@ -207,7 +302,7 @@ public final class SubscribedChannels {
             }
             try {
                 array.put(new JSONObject().put("id", channel.id).put("name", channel.name)
-                        .putOpt("avatar", channel.avatarUrl).put("new", channel.hasNew));
+                        .putOpt("avatar", channel.avatarUrl).put("new", channel.hasNew).put("order", channel.order));
             } catch (JSONException e) {
                 Log.e(TAG, e.getMessage());
             }
@@ -225,7 +320,8 @@ public final class SubscribedChannels {
             for (int i = 0; i < array.length(); i++) {
                 JSONObject item = array.getJSONObject(i);
                 channels.add(new Channel(item.getString("id"), item.getString("name"),
-                        item.has("avatar") ? item.getString("avatar") : null, item.optBoolean("new"), null));
+                        item.has("avatar") ? item.getString("avatar") : null, item.optBoolean("new"), null,
+                        item.optInt("order", i)));
             }
         } catch (JSONException e) {
             Log.e(TAG, e.getMessage());

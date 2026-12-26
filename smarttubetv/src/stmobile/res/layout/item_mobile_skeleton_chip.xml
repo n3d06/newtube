@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SkeletonView: item_channels_page_sort. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="8dp">
+    <View
+        android:layout_width="136dp"
+        android:layout_height="36dp"
+        android:background="@drawable/bg_skeleton_block" />
+</LinearLayout>

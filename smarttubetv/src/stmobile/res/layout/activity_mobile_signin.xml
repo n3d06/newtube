@@ -59,6 +59,7 @@
     </LinearLayout>
 
     <ScrollView
+        android:scrollbars="none"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -69,12 +70,12 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
-            <ProgressBar
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                style="@style/Widget.NewTube.Spinner"
                 android:id="@+id/mobile_signin_progress"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:indeterminateTint="@color/mobile_color_primary" />
+                android:layout_gravity="center" />
 
             <!--
               Error state: a human-readable headline + "Try again" (restarts the flow with a
@@ -385,10 +386,10 @@
                 android:visibility="gone"
                 tools:visibility="gone">
 
-                <ProgressBar
+                <com.google.android.material.progressindicator.CircularProgressIndicator
+                    style="@style/Widget.NewTube.Spinner"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:indeterminateTint="@color/mobile_color_primary" />
+                    android:layout_height="wrap_content" />
 
                 <TextView
                     android:layout_width="wrap_content"

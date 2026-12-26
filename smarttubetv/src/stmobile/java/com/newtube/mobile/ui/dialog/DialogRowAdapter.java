@@ -5,6 +5,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
+import android.widget.ImageView;
 import android.widget.RadioButton;
 import android.widget.TextView;
 
@@ -16,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionCategory;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
+import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 
 import java.util.ArrayList;
@@ -102,6 +104,8 @@ class DialogRowAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     private List<Row> mRows = new ArrayList<>();
+    /** The video menu: every row keeps room for an icon, also one whose action has none. */
+    private boolean mHasIcons;
     private final Context mContext;
     private final Listener mListener;
 
@@ -122,6 +126,7 @@ class DialogRowAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     void submit(List<OptionCategory> categories, Map<OptionCategory, OptionItem> radioOverrides,
                 @Nullable CharSequence sheetTitle) {
         mRows = build(categories, radioOverrides, sheetTitle);
+        mHasIcons = isVideoMenu(categories);
         notifyDataSetChanged();
     }
 
@@ -188,6 +193,43 @@ class DialogRowAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return rows;
     }
 
+    /** NEWTUBE(menu-icons): true for the menu of a video, whose rows know their action. */
+    static boolean isVideoMenu(@Nullable List<OptionCategory> categories) {
+        if (categories == null) {
+            return false;
+        }
+        for (OptionCategory category : categories) {
+            if (category != null && category.type == OptionCategory.TYPE_SINGLE_BUTTON && category.options != null
+                    && !category.options.isEmpty() && UiOptionItem.menuItemOf(category.options.get(0)) != 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The sheet's title: its own, or, for a sheet without one, the header of its only category.
+     * With several categories a header names just its section, so the sheet stays untitled.
+     */
+    @Nullable
+    static CharSequence sheetTitle(@Nullable List<OptionCategory> categories, @Nullable CharSequence title) {
+        if ((title != null && title.length() > 0) || categories == null) {
+            return title;
+        }
+        OptionCategory only = null;
+        for (OptionCategory category : categories) {
+            if (category == null || category.options == null || category.options.isEmpty()) {
+                continue; // build() draws nothing for it
+            }
+            if (only != null) {
+                return title;
+            }
+            only = category;
+        }
+        return only != null && only.type != OptionCategory.TYPE_SINGLE_BUTTON
+                && only.type != OptionCategory.TYPE_SINGLE_SWITCH ? only.title : title;
+    }
+
     /**
      * NEWTUBE(sheet-title): a header that only repeats the sheet's title ("Playback queue" under
      * "Playback queue", "Video speed" under "Video speed") is left out - a row of height for
@@ -222,7 +264,7 @@ class DialogRowAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         if (holder instanceof HeaderViewHolder) {
             ((HeaderViewHolder) holder).bind(row);
         } else if (holder instanceof RowViewHolder) {
-            ((RowViewHolder) holder).bind(row, mListener);
+            ((RowViewHolder) holder).bind(row, mListener, mHasIcons);
         }
     }
 
@@ -275,6 +317,7 @@ class DialogRowAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     private static class RowViewHolder extends RecyclerView.ViewHolder {
+        private final ImageView icon;
         private final TextView title;
         private final TextView subtitle;
         private final RadioButton radio;
@@ -283,6 +326,7 @@ class DialogRowAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
         RowViewHolder(@NonNull View itemView) {
             super(itemView);
+            icon = itemView.findViewById(R.id.dialog_row_icon);
             title = itemView.findViewById(R.id.dialog_row_title);
             subtitle = itemView.findViewById(R.id.dialog_row_subtitle);
             radio = itemView.findViewById(R.id.dialog_row_radio);
@@ -290,7 +334,10 @@ class DialogRowAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             switchControl = itemView.findViewById(R.id.dialog_row_switch);
         }
 
-        void bind(Row row, Listener listener) {
+        void bind(Row row, Listener listener, boolean hasIcons) {
+            icon.setVisibility(hasIcons ? View.VISIBLE : View.GONE);
+            icon.setImageResource(hasIcons ? VideoMenuIcons.of(UiOptionItem.menuItemOf(row.item)) : 0);
+
             title.setText(sizeInlineIcons(row.title, title));
 
             if (row.subtitle != null && row.subtitle.length() > 0) {

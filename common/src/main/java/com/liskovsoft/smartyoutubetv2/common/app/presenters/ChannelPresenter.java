@@ -355,6 +355,14 @@ public class ChannelPresenter extends BasePresenter<ChannelView> implements Vide
         getView().showProgressBar(false);
     }
 
+    /** NEWTUBE(channel-tabs): a list the view asked for itself, treated like the loaded rows. */
+    public void showGroup(VideoGroup group) {
+        if (getView() != null) {
+            getView().update(group);
+            mBrowseProcessor.process(group);
+        }
+    }
+
     private void continueGroup(VideoGroup group) {
         boolean scrollInProgress = mScrollAction != null && !mScrollAction.isDisposed();
 

@@ -2456,6 +2456,10 @@ media volume muted).
 
 ## 39. Channel avatars on Home and Subscriptions cards (2026-10-20, 1.17.0)
 
+Since 2026-12-26 History and Downloads show them too. A download has no tile menu: it saves its
+channel (`DownloadItem.channelId`), and older ones are looked up by video id (`loadOwner`, a WEB
+`next` cut to one field by `X-Goog-FieldMask`).
+
 A 36 dp avatar left of each video card's title on Home and Subscriptions; tapping it opens the
 channel (same route as the card menu's "Open channel"), the rest of the card still plays. No other
 screen shows them (`VideoCardAdapter.setChannelAvatars`, set by `MobileBrowseActivity` when a
@@ -2482,3 +2486,12 @@ non-2xx throws and is retried after 60 s; 3 failures in a row pause that stage (
 for 30 s. Avatars expire after 30 days (renewed by every Subscriptions response), "none" after 3.
 Nothing is per account. First Pixel run: six flings down Home = 13 menus + 11 avatars; the next
 launch painted every avatar from disk (also on the skeleton's circles).
+
+## 40. Channel page: website header and tabs (2026-12-26)
+
+The TV client answers every channel tab with the whole channel, so the page asks the website instead,
+without the account: `ChannelHeader` (header + which tabs exist), `ChannelTabs` (Videos, Live, Playlists,
+through `BrowseService2Wrapper.continueEmptyGroup`, so paging is the service's own) and `ChannelPost`
+(Posts). `ChannelPresenter` still loads the TV rows: they carry the account's watched percent for the
+cards, and are shown as before when the channel has neither Videos nor Live (a topic) or the website
+fails. The Subscribe button shows at once from `SubscribedChannels`; the bell request corrects it.

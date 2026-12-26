@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="mobile_settings_restart_needed">Khởi động lại NewTube để áp dụng thay đổi này</string>
+    <string name="mobile_settings_restart_needed">Khởi động lại uTube để áp dụng thay đổi này</string>
     <string name="mobile_settings_restart">Khởi động lại</string>
     <string name="mobile_settings_off">Tắt</string>
     <string name="mobile_settings_more">Thêm</string>
@@ -51,8 +51,6 @@
     <string name="mobile_settings_interface_size">Cỡ giao diện</string>
     <string name="mobile_settings_scroll_away_bars">Ẩn thanh khi cuộn</string>
     <string name="mobile_settings_scroll_away_bars_summary">Thanh trên và thanh dưới trượt đi khi bạn cuộn xuống</string>
-    <string name="mobile_settings_hide_scrollbar">Ẩn thanh cuộn</string>
-    <string name="mobile_settings_hide_scrollbar_summary">Không hiện vạch cuộn ở mép bảng tin, tìm kiếm, kênh và trang xem</string>
     <string name="mobile_settings_voice_search">Tìm bằng giọng nói ngay</string>
     <string name="mobile_settings_voice_search_summary">Mở Tìm kiếm là bắt đầu nghe</string>
     <string name="mobile_settings_24_hour">Dùng định dạng 24 giờ</string>
@@ -121,9 +119,9 @@
     <string name="mobile_settings_watch_history_auto">Theo cài đặt YouTube của tôi</string>
     <string name="mobile_settings_watch_history_auto_desc">Lưu nếu tài khoản YouTube của bạn có lưu lịch sử</string>
     <string name="mobile_settings_watch_history_on">Luôn lưu</string>
-    <string name="mobile_settings_watch_history_on_desc">Bật lại lịch sử xem YouTube mỗi lần mở NewTube</string>
+    <string name="mobile_settings_watch_history_on_desc">Bật lại lịch sử xem YouTube mỗi lần mở uTube</string>
     <string name="mobile_settings_watch_history_off">Không lưu</string>
-    <string name="mobile_settings_watch_history_off_desc">NewTube không báo cho YouTube biết bạn xem gì</string>
+    <string name="mobile_settings_watch_history_off_desc">uTube không báo cho YouTube biết bạn xem gì</string>
     <string name="mobile_settings_clear_watch_history">Xóa lịch sử xem</string>
     <string name="mobile_settings_clear_watch_history_summary">Xóa các video bạn đã xem khỏi lịch sử YouTube</string>
     <string name="mobile_settings_clear_watch_history_confirm">Xóa lịch sử xem?</string>
@@ -133,7 +131,7 @@
     <string name="mobile_settings_clear_search_history">Xóa lịch sử tìm kiếm</string>
     <string name="mobile_settings_clear_search_history_summary">Xóa các nội dung tìm kiếm đã lưu trên điện thoại này</string>
     <string name="mobile_settings_clear_search_history_confirm">Xóa lịch sử tìm kiếm?</string>
-    <string name="mobile_settings_clear_search_history_body">Các nội dung tìm kiếm NewTube đã lưu trên điện thoại này sẽ bị xóa. Bạn không thể hoàn tác thao tác này.</string>
+    <string name="mobile_settings_clear_search_history_body">Các nội dung tìm kiếm uTube đã lưu trên điện thoại này sẽ bị xóa. Bạn không thể hoàn tác thao tác này.</string>
     <string name="mobile_settings_backup_now">Sao lưu ngay</string>
     <string name="mobile_settings_backup_now_summary">Lưu cài đặt của bạn vào %1$s</string>
     <string name="mobile_settings_backup_done">Đã lưu bản sao lưu</string>
@@ -141,7 +139,7 @@
     <string name="mobile_settings_restore_summary">Từ bản sao lưu trong %1$s</string>
     <string name="mobile_settings_auto_backup">Tự động sao lưu</string>
     <string name="mobile_settings_auto_backup_off">Không bao giờ</string>
-    <string name="mobile_settings_backup_note">Bản sao lưu chứa mọi thứ bạn thiết lập trong NewTube. Những gì thuộc tài khoản YouTube, như kênh đăng ký và lịch sử, vẫn nằm ở tài khoản đó.</string>
+    <string name="mobile_settings_backup_note">Bản sao lưu chứa mọi thứ bạn thiết lập trong uTube. Những gì thuộc tài khoản YouTube, như kênh đăng ký và lịch sử, vẫn nằm ở tài khoản đó.</string>
     <string name="mobile_settings_video_ends">Khi video kết thúc</string>
     <string name="mobile_settings_video_ends_next">Phát video tiếp theo</string>
     <string name="mobile_settings_video_ends_repeat">Lặp lại video</string>
@@ -158,7 +156,7 @@
     <string name="mobile_settings_remember_speed_video">Cho từng video</string>
     <string name="mobile_settings_remember_speed_all">Giống nhau cho mọi video</string>
     <string name="mobile_settings_remember_speed_none">Không nhớ</string>
-    <string name="mobile_settings_remember_speed_none_desc">Trở về 1x mỗi lần mở NewTube</string>
+    <string name="mobile_settings_remember_speed_none_desc">Trở về 1x mỗi lần mở uTube</string>
     <string name="mobile_settings_speed_list">Các mức trong Tốc độ khác</string>
     <string name="mobile_settings_speed_list_basic">Danh sách ngắn</string>
     <string name="mobile_settings_speed_list_fine">Chia nhỏ</string>
@@ -193,7 +191,7 @@
     <string name="mobile_settings_loudness">Cân bằng độ lớn âm thanh</string>
     <string name="mobile_settings_loudness_summary">Giảm video quá to về mức bình thường của YouTube</string>
     <string name="mobile_settings_player_volume">Âm lượng trình phát</string>
-    <string name="mobile_settings_quality_data_saver_note">Khi bật Trình tiết kiệm dữ liệu của Android, NewTube tải trước ít hơn trên dữ liệu di động.</string>
+    <string name="mobile_settings_quality_data_saver_note">Khi bật Trình tiết kiệm dữ liệu của Android, uTube tải trước ít hơn trên dữ liệu di động.</string>
     <string name="mobile_settings_caption_style">Kiểu</string>
     <string name="mobile_settings_caption_size">Cỡ chữ</string>
     <string name="mobile_settings_caption_position">Khoảng cách từ mép dưới</string>
@@ -221,7 +219,7 @@
     <string name="mobile_settings_dearrow_thumbnails">Hình thu nhỏ tốt hơn</string>
     <string name="mobile_settings_dearrow_thumbnails_summary">Thay hình thu nhỏ bằng khung hình do cộng đồng chọn</string>
     <string name="mobile_settings_dearrow_note">DeArrow nhận mã của các video bạn thấy trong danh sách.</string>
-    <string name="mobile_settings_advanced_note">Hầu hết mọi người không cần đến các mục này. Chúng thay đổi cách NewTube truyền phát và kết nối.</string>
+    <string name="mobile_settings_advanced_note">Hầu hết mọi người không cần đến các mục này. Chúng thay đổi cách uTube truyền phát và kết nối.</string>
     <string name="mobile_settings_streaming">Truyền phát</string>
     <string name="mobile_settings_video_format">Định dạng video</string>
     <string name="mobile_settings_buffer">Bộ nhớ đệm</string>
@@ -253,7 +251,7 @@
     <string name="mobile_settings_chapter_popup_summary">Hiện tên từng chương khi chương bắt đầu. Nhấn vào để sang chương tiếp theo</string>
     <string name="mobile_settings_network">Mạng</string>
     <string name="mobile_settings_proxy">Proxy web</string>
-    <string name="mobile_settings_proxy_summary">Gửi lưu lượng của NewTube qua proxy HTTP hoặc SOCKS</string>
+    <string name="mobile_settings_proxy_summary">Gửi lưu lượng của uTube qua proxy HTTP hoặc SOCKS</string>
     <string name="mobile_settings_dns">Cách tìm máy chủ YouTube</string>
     <string name="mobile_settings_dns_ipv4">Ưu tiên IPv4</string>
     <string name="mobile_settings_dns_ipv4_desc">Mặc định. Khắc phục mạng bị lỗi IPv6</string>

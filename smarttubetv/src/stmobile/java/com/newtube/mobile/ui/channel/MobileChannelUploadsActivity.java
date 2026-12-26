@@ -5,7 +5,6 @@ import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageButton;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -77,7 +76,9 @@ public class MobileChannelUploadsActivity extends MobileActivity
     private RecyclerView mGrid;
     private GridLayoutManager mLayoutManager;
     private VideoCardAdapter mAdapter;
-    private ProgressBar mProgressBar;
+    private com.newtube.mobile.ui.common.SkeletonView mSkeleton;
+    /** The presenter's loading state (showProgressBar). */
+    private boolean mProgressShowing;
     private TextView mTitleView;
     private ImageButton mBackButton;
     private MaterialButton mPlayAllButton;
@@ -201,7 +202,7 @@ public class MobileChannelUploadsActivity extends MobileActivity
         mGrid = findViewById(R.id.mobile_channel_uploads_grid);
         // NEWTUBE(mini-inset): the last row can scroll clear of the docked mini-player card.
         com.newtube.mobile.ui.playback.MiniPlayerListInset.attach(findViewById(R.id.mobile_mini_player), mGrid);
-        mProgressBar = findViewById(R.id.mobile_channel_uploads_progress);
+        mSkeleton = findViewById(R.id.mobile_channel_uploads_loading);
         mTitleView = findViewById(R.id.mobile_channel_uploads_title);
         mBackButton = findViewById(R.id.mobile_channel_uploads_back);
         mPlayAllButton = findViewById(R.id.mobile_channel_uploads_play_all);
@@ -490,7 +491,6 @@ public class MobileChannelUploadsActivity extends MobileActivity
     @Override
     protected void onResume() {
         super.onResume();
-        mGrid.setVerticalScrollBarEnabled(!MainUIData.instance(this).isScrollbarHidden());
 
         if (mPresenter != null) {
             mPresenter.onViewResumed();
@@ -665,8 +665,18 @@ public class MobileChannelUploadsActivity extends MobileActivity
             if (!show && topUpIfShort()) {
                 return; // NEWTUBE(shorts): another page is on its way - still loading
             }
-            // Pull-to-refresh draws its own spinner; don't stack the centered one over it.
-            mProgressBar.setVisibility(show && !mSwipe.isRefreshing() ? View.VISIBLE : View.GONE);
+            // Pull-to-refresh draws its own spinner over the rows; the skeleton is for an empty list.
+            mProgressShowing = show;
+            if (show) {
+                mSkeleton.setLoading(mVideos.isEmpty() && !mSwipe.isRefreshing(), !mVideos.isEmpty(), mGrid);
+            } else {
+                // "Done" comes just before the rows: decided once they are in.
+                mSkeleton.post(() -> {
+                    if (!mProgressShowing) {
+                        mSkeleton.setLoading(false, !mVideos.isEmpty(), mGrid);
+                    }
+                });
+            }
             if (!show) {
                 mSwipe.setRefreshing(false);
                 showEmptyIfShortsLeftNothing();
@@ -697,7 +707,7 @@ public class MobileChannelUploadsActivity extends MobileActivity
     public void showLoadFailure(int state) {
         runOnUiThread(() -> {
             mSwipe.setRefreshing(false);
-            mProgressBar.setVisibility(View.GONE);
+            mSkeleton.setLoading(false, !mVideos.isEmpty(), mGrid);
 
             if (!mVideos.isEmpty()) {
                 if (state != LoadFailure.EMPTY) {

@@ -16,9 +16,43 @@ public final class CardMenuMigration {
     private CardMenuMigration() {
     }
 
-    /** The phone's menu order: the stock order with the two moves below (the Settings' "Usual order"). */
+    /** The actions YouTube's own menu has, in its order; a recent playlist sits with the playlists. */
+    private static final long[] YOUTUBE_ORDER = {MainUIData.MENU_ITEM_PLAY_NEXT, MainUIData.MENU_ITEM_ADD_TO_QUEUE,
+            MainUIData.MENU_ITEM_ADD_TO_WATCH_LATER, MainUIData.MENU_ITEM_ADD_TO_PLAYLIST, MainUIData.MENU_ITEM_RECENT_PLAYLIST,
+            MainUIData.MENU_ITEM_DOWNLOAD, MainUIData.MENU_ITEM_SHARE_LINK, MainUIData.MENU_ITEM_NOT_INTERESTED,
+            MainUIData.MENU_ITEM_NOT_RECOMMEND_CHANNEL};
+
+    /** The phone's menu order: YouTube's, then our extras in the stock order (the Settings' "Usual order"). */
     public static List<Long> phoneOrder(List<Long> stockOrder) {
-        return blockAfterPlayNext(shareAfterDownload(stockOrder));
+        List<Long> result = new ArrayList<>();
+        for (long item : YOUTUBE_ORDER) {
+            if (stockOrder.contains(item)) {
+                result.add(item);
+            }
+        }
+        for (Long item : stockOrder) {
+            if (!result.contains(item)) {
+                result.add(item);
+            }
+        }
+        return result;
+    }
+
+    /** Moves a menu nobody reordered to {@link #phoneOrder}; an order of the user's own stays. */
+    static void useYouTubeOrder(MainUIData ui) {
+        List<Long> stock = ui.getDefaultMenuItemsOrder();
+        if (isShippedOrder(ui.getMenuItemsOrdered(), stock)) {
+            ui.setMenuItemsOrder(phoneOrder(stock));
+        }
+    }
+
+    /** Starts with the stock order or the phone's earlier one (Share and Block moved); providers follow. */
+    static boolean isShippedOrder(List<Long> order, List<Long> stock) {
+        if (order.size() < stock.size()) {
+            return false;
+        }
+        List<Long> own = order.subList(0, stock.size());
+        return own.equals(stock) || own.equals(blockAfterPlayNext(shareAfterDownload(stock)));
     }
 
     static void applyIfDefault(MainUIData ui) {

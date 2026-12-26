@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Rounded gray block: a line of a comment's loading skeleton. -->
+<!-- A block of the loading skeletons (SkeletonView): text lines, pills, avatars. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/mobile_color_placeholder" />
-    <corners android:radius="6dp" />
+    <corners android:radius="100dp" />
 </shape>

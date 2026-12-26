@@ -15,7 +15,7 @@ import com.newtube.mobile.ui.common.MobileSnackbar;
  * flipped the button silently (and signed out it quietly keeps a LOCAL subscription); now it says
  * which channel, with Undo.
  */
-final class WatchActionFeedback {
+public final class WatchActionFeedback {
     private WatchActionFeedback() {
     }
 
@@ -23,7 +23,7 @@ final class WatchActionFeedback {
      * Signed out: explain with {@code messageRes} + a Sign in action and return true (the caller
      * must not go on - the shared controller would only add its own Toast). Signed in: false.
      */
-    static boolean blockIfSignedOut(Activity activity, int messageRes) {
+    public static boolean blockIfSignedOut(Activity activity, int messageRes) {
         if (YouTubeSignInService.instance().isSigned()) {
             return false;
         }
@@ -42,7 +42,7 @@ final class WatchActionFeedback {
     }
 
     /** A rating YouTube did not take (offline, or the request failed); the thumbs are back as they were. */
-    static void ratingNotSaved(Activity activity) {
+    public static void ratingNotSaved(Activity activity) {
         MobileSnackbar.show(activity, R.string.mobile_rating_not_saved);
     }
 

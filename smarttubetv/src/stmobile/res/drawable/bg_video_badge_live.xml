@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- bg_video_badge for a stream that is live now. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/mobile_color_badge_live_bg" />
+    <corners android:radius="4dp" />
+</shape>

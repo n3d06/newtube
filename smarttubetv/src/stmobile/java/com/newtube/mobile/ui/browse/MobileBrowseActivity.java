@@ -72,7 +72,6 @@ import com.newtube.mobile.ui.common.MobileActivity;
 import com.newtube.mobile.ui.common.MobileSnackbar;
 import com.newtube.mobile.ui.common.Motion;
 import com.newtube.mobile.ui.common.ShortsFilter;
-import com.newtube.mobile.ui.common.SkeletonReveal;
 import com.newtube.mobile.ui.update.MobileUpdateActivity;
 import com.newtube.mobile.update.AppUpdates;
 import com.newtube.mobile.ui.playback.MiniPlayerBridge;
@@ -148,19 +147,21 @@ public class MobileBrowseActivity extends MobileActivity
 
     private RecyclerView mContentGrid;
     private SwipeRefreshLayout mContentSwipe;
-    private com.newtube.mobile.ui.common.CardSkeletonView mFeedSkeleton;
+    private com.newtube.mobile.ui.common.FeedSkeletonView mFeedSkeleton;
     /** NEWTUBE(motion): last session's cards for the current section, shown only if its load fails. */
     @androidx.annotation.Nullable
     private List<Video> mLastSessionFallback;
-    /** NEWTUBE(motion): a reload's skeleton hid the grid (showReloadSkeleton). */
-    private boolean mGridHiddenForSkeleton;
     private GridLayoutManager mLayoutManager;
     private VideoCardAdapter mAdapter;
     private BottomNavigationView mBottomNav;
     // "You" tab panel (account header + grouped section rows + Settings row; replaces the drawer).
     private View mYouPanel;
     private LinearLayout mYouRows;
-    /** You-tab account header views (sign-in entry / current account name+email+avatar). */
+    /** NEWTUBE(you-shelves): watched videos and playlists, side by side above the rows. */
+    private YouShelves mYouShelves;
+    /** The Playlists entry of the rows; hidden while the playlists have a shelf. */
+    @Nullable private View mYouPlaylistsRow;
+    /** You-tab account header views (sign-in entry / current account avatar, name, handle). */
     private TextView mYouAccountText;
     private TextView mYouAccountSub;
     private ImageView mYouAvatar;
@@ -171,6 +172,7 @@ public class MobileBrowseActivity extends MobileActivity
     /** NEWTUBE(channel-row): Channels was opened with the row's "All" (back returns to Subscriptions). */
     private boolean mSectionFromSubscriptions;
     private SubscribedChannelsRow mChannelsRow;
+    private SubscribedChannelsPage mChannelsPage;
     /** NEWTUBE(channel-filter): Subscriptions shows only this channel's videos; null = the whole feed. */
     @Nullable private com.newtube.mobile.ui.common.SubscribedChannels.Channel mChannelFilter;
     private BrowseTopBar mTopBar;
@@ -330,6 +332,13 @@ public class MobileBrowseActivity extends MobileActivity
         setupMiniPlayerBar();
         // NEWTUBE(mini-inset): the last card can scroll clear of the docked mini-player.
         com.newtube.mobile.ui.playback.MiniPlayerListInset.attach(mMiniPlayerBar, mContentGrid);
+        RecyclerView channelsPage = findViewById(R.id.mobile_channels_page);
+        mChannelsPage = new SubscribedChannelsPage(this, channelsPage, findViewById(R.id.mobile_channels_page_loading), channel -> {
+            com.newtube.mobile.ui.common.SubscribedChannels.markSeen(channel);
+            syncChannelsPage();
+            openSubscribedChannel(channel);
+        }, this::syncChannelsRow);
+        com.newtube.mobile.ui.playback.MiniPlayerListInset.attach(mMiniPlayerBar, channelsPage);
         mScrollAwayBars = new ScrollAwayBars(mContentGrid, mBottomNav, new View[] {mMiniPlayerBar},
                 findViewById(R.id.mobile_top_bar_background), findViewById(R.id.mobile_title_back),
                 findViewById(R.id.mobile_title_bar), mCastButton, mSearchButton);
@@ -356,43 +365,14 @@ public class MobileBrowseActivity extends MobileActivity
     }
 
     /**
-     * Loading skeleton: card ghosts under a sweeping shimmer (ShimmerLinearLayout) instead of a
-     * naked spinner. Only ever shown over an EMPTY grid - a section repainted from
+     * The loading skeleton. Only ever shown over an EMPTY grid - a section repainted from
      * {@link FeedCache} keeps its content visible while refreshing. NEWTUBE(motion): it leaves by
      * fading out over the cards that replace it (a cut used to swap one for the other), and at
      * once when nothing replaces it (an error, an empty section).
      */
     private void setSkeletonVisible(boolean visible) {
-        if (visible) {
-            mSkeletonShows++;
-            mFeedSkeleton.animate().cancel();
-            mFeedSkeleton.setAlpha(1f);
-            mFeedSkeleton.setVisibility(View.VISIBLE);
-            return;
-        }
-        if (mGridHiddenForSkeleton) {
-            mGridHiddenForSkeleton = false;
-            mContentGrid.animate().cancel();
-            mContentGrid.setAlpha(1f); // under the skeleton, which fades away over it
-        }
-        if (mFeedSkeleton.getVisibility() != View.VISIBLE) {
-            return;
-        }
-        mFeedSkeleton.animate().cancel();
-        if (mCurrentVideos.isEmpty()) {
-            mFeedSkeleton.setVisibility(View.GONE);
-            mFeedSkeleton.setAlpha(1f);
-            return;
-        }
-        int shows = mSkeletonShows;
-        SkeletonReveal.fadeOverCards(mFeedSkeleton, mContentGrid, () -> shows == mSkeletonShows, () -> {
-            mFeedSkeleton.setVisibility(View.GONE);
-            mFeedSkeleton.setAlpha(1f);
-        });
+        mFeedSkeleton.setLoading(visible, !mCurrentVideos.isEmpty(), mContentGrid);
     }
-
-    /** Counts skeleton shows, so a reveal waiting for its cards yields to a newer load. */
-    private int mSkeletonShows;
 
     // ---------------------------------------------------------------------------------
     // In-app mini-player bar
@@ -817,8 +797,7 @@ public class MobileBrowseActivity extends MobileActivity
                 syncChannelsRow(); // the row comes and goes in the same layout as its section's cards
             }
         };
-        mChannelsRow = new SubscribedChannelsRow(this::onSubscribedChannelClicked,
-                channel -> MediaServiceManager.chooseChannelPresenter(this, channel.toVideo()), this::openAllChannels);
+        mChannelsRow = new SubscribedChannelsRow(this::onSubscribedChannelClicked, this::openAllChannels);
 
         // Channel rows (rare on Home, possible in some sections) span the whole grid width
         // when landscape/tablet layouts use 2+ columns.
@@ -1013,7 +992,6 @@ public class MobileBrowseActivity extends MobileActivity
         MainUIData mainUIData = MainUIData.instance(this);
         mScrollAwayBars.setEnabled(mainUIData.isScrollAwayBarsEnabled());
         mScrollAwayBars.show(false);
-        mContentGrid.setVerticalScrollBarEnabled(!mainUIData.isScrollbarHidden());
     }
 
     private void onNavItemChosen(int itemId) {
@@ -1057,6 +1035,35 @@ public class MobileBrowseActivity extends MobileActivity
         // browsing signed-out with stored accounts, so they stay re-selectable).
         View accountRow = findViewById(R.id.mobile_you_account_row);
         accountRow.setOnClickListener(v -> AccountsSheet.show(this, this::updateAccountRow));
+
+        mYouShelves = new YouShelves(this, findViewById(R.id.mobile_you_shelves), new YouShelves.Host() {
+            @Override
+            public BrowseSection findSection(int sectionId) {
+                return MobileBrowseActivity.this.findSection(sectionId);
+            }
+
+            @Override
+            public void openSection(int sectionId) {
+                openYouSection(sectionId);
+            }
+
+            @Override
+            public void onSectionLongPressed(int sectionId) {
+                if (mPresenter != null) {
+                    mPresenter.onSectionLongPressed(sectionId);
+                }
+            }
+
+            @Override
+            public List<Video> visibleItems(List<Video> videos) {
+                return visibleFeedItems(videos);
+            }
+
+            @Override
+            public void onShelvesChanged() {
+                syncYouPlaylistsRow();
+            }
+        }, this::onVideoClicked, this::onVideoLongClicked);
     }
 
     /** Show the You panel over the content area (the panel is opaque; the grid stays put). */
@@ -1086,15 +1093,16 @@ public class MobileBrowseActivity extends MobileActivity
      * You sub-screen with a back arrow and its name.
      */
     private void onYouPanelToggled() {
-        int a11y = mYouShowing
+        boolean channelsPage = syncChannelsPage();
+        int a11y = mYouShowing || channelsPage
                 ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO;
         mContentSwipe.setImportantForAccessibility(a11y);
-        mFeedSkeleton.setImportantForAccessibility(a11y);
         mErrorContainer.setImportantForAccessibility(a11y);
 
         boolean subScreen = (mSectionFromYou || mSectionFromSubscriptions) && !mYouShowing
                 && mBottomNav.getMenu().findItem(toMenuItemId(mCurrentSectionId)) == null;
-        mTopBar.show(subScreen, getCurrentSectionTitle());
+        mTopBar.show(subScreen, mCurrentSectionId == MediaGroup.TYPE_CHANNEL_UPLOADS
+                ? getString(R.string.mobile_channels_page_title) : getCurrentSectionTitle());
     }
 
     /**
@@ -1123,11 +1131,14 @@ public class MobileBrowseActivity extends MobileActivity
      * (the old drawer rows' "..." overflow).
      */
     private void rebuildYouRows() {
+        ViewGroup updateSlot = findViewById(R.id.mobile_you_update);
+        updateSlot.removeAllViews();
         mYouRows.removeAllViews();
         mYouUpdateRow = null;
+        mYouPlaylistsRow = null;
 
         if (AppUpdates.instance(this).hasUpdate()) {
-            addYouUpdateRow();
+            addYouUpdateRow(updateSlot);
         }
 
         List<BrowseSection> navSections = selectNavSections();
@@ -1169,19 +1180,38 @@ public class MobileBrowseActivity extends MobileActivity
             }
         }
 
-        addYouDivider();
+        addYouDivider(mYouRows);
         addYouRow(R.drawable.ic_mobile_settings, getString(R.string.header_settings),
                 this::openSettings);
+        syncYouPlaylistsRow();
+    }
+
+    /** The playlists are not listed twice: their shelf's heading opens the same section. */
+    private void syncYouPlaylistsRow() {
+        if (mYouPlaylistsRow != null) {
+            mYouPlaylistsRow.setVisibility(mYouShelves.hasPlaylists() ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    /** A section picked on the You tab: its own tab when it has one, else a You sub-screen. */
+    private void openYouSection(int sectionId) {
+        int itemId = toMenuItemId(sectionId);
+        if (mBottomNav.getMenu().findItem(itemId) != null) {
+            mBottomNav.setSelectedItemId(itemId);
+            return;
+        }
+        mSectionFromYou = true;
+        hideYouPanel();
+        onSectionChosen(sectionId);
+        onYouPanelToggled(); // now that the chosen section is current: its name in the top bar
     }
 
     private void addYouSectionRow(BrowseSection section) {
         int sectionId = section.getId();
-        View row = addYouRow(section.getResId(), section.getTitle(), () -> {
-            mSectionFromYou = true;
-            hideYouPanel();
-            onSectionChosen(sectionId);
-            onYouPanelToggled(); // now that the chosen section is current: its name in the top bar
-        });
+        View row = addYouRow(section.getResId(), section.getTitle(), () -> openYouSection(sectionId));
+        if (sectionId == MediaGroup.TYPE_USER_PLAYLISTS) {
+            mYouPlaylistsRow = row;
+        }
         row.setOnLongClickListener(v -> {
             if (mPresenter != null) {
                 mPresenter.onSectionLongPressed(sectionId);
@@ -1235,13 +1265,13 @@ public class MobileBrowseActivity extends MobileActivity
         }
     }
 
-    private void addYouUpdateRow() {
-        View row = LayoutInflater.from(this).inflate(R.layout.item_mobile_you_update_row, mYouRows, false);
+    private void addYouUpdateRow(ViewGroup parent) {
+        View row = LayoutInflater.from(this).inflate(R.layout.item_mobile_you_update_row, parent, false);
         row.setOnClickListener(v -> MobileUpdateActivity.start(this));
         bindYouUpdateRow(row);
-        mYouRows.addView(row);
+        parent.addView(row);
         mYouUpdateRow = row;
-        addYouDivider();
+        addYouDivider(parent);
     }
 
     private void bindYouUpdateRow(View row) {
@@ -1295,17 +1325,17 @@ public class MobileBrowseActivity extends MobileActivity
         mYouRows.addView(label);
     }
 
-    private void addYouDivider() {
+    private void addYouDivider(ViewGroup parent) {
         View divider = new View(this);
         float density = getResources().getDisplayMetrics().density;
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Math.round(density)));
-        int margin = Math.round(20 * density);
+        int margin = Math.round(16 * density);
         int marginV = Math.round(8 * density);
         lp.setMargins(margin, marginV, margin, marginV);
         divider.setLayoutParams(lp);
         divider.setBackgroundColor(getColorInt(R.color.mobile_color_divider));
-        mYouRows.addView(divider);
+        parent.addView(divider);
     }
 
     private View addYouRow(int iconRes, CharSequence title, Runnable action) {
@@ -1342,6 +1372,7 @@ public class MobileBrowseActivity extends MobileActivity
         mCurrentSectionId = sectionId;
         paintCachedSnapshot(sectionId, switched);
         syncNavHighlight(sectionId);
+        onYouPanelToggled(); // the page of channels comes and goes with its section
 
         if (mPresenter != null) {
             mPresenter.onSectionFocused(sectionId);
@@ -1360,7 +1391,8 @@ public class MobileBrowseActivity extends MobileActivity
         // for this: a fresh-within-TTL section skips the refetch and never emits a group.
         hideError();
         cancelFeedSwap(); // NEWTUBE(feed-swap): the previous section's swap is moot now
-        switched |= dropChannelFilter(); // NEWTUBE(channel-filter): other cards, not an edit of these
+        mSwapUnderChannelsRow = dropChannelFilter() && !switched;
+        switched |= mSwapUnderChannelsRow; // NEWTUBE(channel-filter): other cards, not an edit of these
 
         // Falls back to the persisted snapshot on the process's first paint of this section,
         // so even a cold start shows cards instead of the skeleton (display-only until the
@@ -1384,9 +1416,7 @@ public class MobileBrowseActivity extends MobileActivity
         mLastNearEndTriggerCount = -1;
         mContentGrid.animate().cancel();
         mContentGrid.setAlpha(1f);
-        mFeedSkeleton.setAvatarsShown(showsChannelAvatars(sectionId));
-        mFeedSkeleton.setChannelsShown(sectionId == MediaGroup.TYPE_SUBSCRIPTIONS
-                && !com.newtube.mobile.ui.common.SubscribedChannels.get().isEmpty());
+        mFeedSkeleton.setSpaceAbove(0);
         if (switched) {
             // NEWTUBE(motion): another section is a new page, not an edit of the old one. Through
             // the item animator it played as a shuffle (Pixel 9, History -> Home: the old cards
@@ -1460,7 +1490,7 @@ public class MobileBrowseActivity extends MobileActivity
         // an async channel-rows fetch (VideoActionPresenter -> chooseChannelPresenter) that can
         // take seconds before any screen change, and this screen's showProgressBar deliberately
         // shows nothing over a non-empty grid - the tap read as dead. Use the swipe-refresh
-        // spinner as tap feedback; it clears when the destination opens (onPause) or the fetch
+        // skeleton as tap feedback; it clears when the destination opens (onPause) or the fetch
         // ends/fails (LoadingManager -> showProgressBar(false)). Guarded on the routable shapes
         // so the "doesn't contain needed data" toast case can't leave it spinning.
         if (!video.hasVideo()
@@ -1485,9 +1515,10 @@ public class MobileBrowseActivity extends MobileActivity
     // NEWTUBE(feed-avatars): the channel avatar on Home and Subscriptions cards
     // ---------------------------------------------------------------------------------
 
-    /** Home and Subscriptions mix channels, so their cards show whose video it is, like YouTube. */
+    /** These mix channels, so their cards show whose video it is, like YouTube. */
     private static boolean showsChannelAvatars(int sectionId) {
-        return sectionId == MediaGroup.TYPE_HOME || sectionId == MediaGroup.TYPE_SUBSCRIPTIONS;
+        return sectionId == MediaGroup.TYPE_HOME || sectionId == MediaGroup.TYPE_SUBSCRIPTIONS
+                || sectionId == MediaGroup.TYPE_HISTORY || sectionId == VideoDownloads.SECTION_ID;
     }
 
     private void syncChannelAvatars() {
@@ -1510,6 +1541,21 @@ public class MobileBrowseActivity extends MobileActivity
         MediaServiceManager.chooseChannelPresenter(this, channel);
     }
 
+    /**
+     * The page opens at once and loads in place, as from an avatar on the watch page.
+     * chooseChannelPresenter would do that only for a card with a video: for a bare channel it loads
+     * the rows first (~0.6 s with nothing on screen) to learn what kind of page to open, which an id
+     * already tells.
+     */
+    private void openSubscribedChannel(com.newtube.mobile.ui.common.SubscribedChannels.Channel channel) {
+        Video video = channel.toVideo();
+        if (channel.id != null) {
+            com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelPresenter.instance(this).openChannel(video);
+        } else {
+            MediaServiceManager.chooseChannelPresenter(this, video);
+        }
+    }
+
     // ---------------------------------------------------------------------------------
     // NEWTUBE(channel-row): the subscribed channels on top of Subscriptions
     // ---------------------------------------------------------------------------------
@@ -1518,14 +1564,27 @@ public class MobileBrowseActivity extends MobileActivity
         if (isDestroyed()) {
             return;
         }
+        syncChannelsPage();
         boolean atTop = isGridAtTopAndIdle();
         boolean appeared = mChannelsRow.show(
                 mCurrentSectionId == MediaGroup.TYPE_SUBSCRIPTIONS
-                        && (mAdapter.getItemCount() > 0 || mChannelFilter != null),
+                        && (mAdapter.getItemCount() > 0 || !mCurrentVideos.isEmpty() || mChannelFilter != null),
                 findSection(MediaGroup.TYPE_CHANNEL_UPLOADS) != null);
         if (appeared && atTop) {
             mLayoutManager.scrollToPositionWithOffset(0, 0); // else it would land above the viewport
         }
+    }
+
+    /** NEWTUBE(channels-page): the list of channels covers the Channels section. Returns whether it does. */
+    private boolean syncChannelsPage() {
+        if (mChannelsPage == null) {
+            return false; // the first section is chosen before the views are set up
+        }
+        boolean section = mCurrentSectionId == MediaGroup.TYPE_CHANNEL_UPLOADS;
+        if (section) {
+            com.newtube.mobile.ui.common.SubscribedChannels.refreshIfOld(this::syncChannelsRow);
+        }
+        return mChannelsPage.show(section);
     }
 
     /** Fresh Subscriptions cards are in: now the channels, which must not compete with them. */
@@ -1552,9 +1611,7 @@ public class MobileBrowseActivity extends MobileActivity
         mChannelsRow.select(channel);
         // The row stays up, first on the page, while the channel's videos load below it.
         View row = mLayoutManager.findViewByPosition(0);
-        int rowHeight = SubscribedChannelsRow.channelsHeight(row);
-        mFeedSkeleton.setSpaceAbove(rowHeight
-                + getResources().getDimensionPixelSize(R.dimen.mobile_channel_view_height));
+        mFeedSkeleton.setSpaceAbove(row != null ? row.getHeight() : 0);
         mScrollAwayBars.show(true);
         mCurrentVideos.clear();
         parkItemAnimator(); // the feed's cards leave at once, not fading behind the skeleton
@@ -1725,6 +1782,7 @@ public class MobileBrowseActivity extends MobileActivity
         rebuildBottomNav();
         if (mYouShowing) {
             rebuildYouRows();
+            mYouShelves.refresh(); // a section turned off, another account
         }
         openPendingDownloads();
     };
@@ -1990,6 +2048,7 @@ public class MobileBrowseActivity extends MobileActivity
     @Override
     protected void onResume() {
         super.onResume();
+        syncChannelsRow(); // a channel page can subscribe and unsubscribe
 
         if (mPresenter != null) {
             mPresenter.onViewResumed();
@@ -2040,8 +2099,9 @@ public class MobileBrowseActivity extends MobileActivity
     }
 
     /**
-     * You-tab account header: name + email + circular avatar when signed in (official-app
-     * style), the "Sign in" entry otherwise.
+     * You-tab account header: avatar, name, "@handle - View channel" when signed in (official-app
+     * style; the e-mail is only in the account sheet), the "Sign in" entry otherwise. The rows of
+     * cards below belong to the same account, so they are brought up to date with it.
      */
     private void updateAccountRow() {
         if (mYouAccountText == null) {
@@ -2050,21 +2110,14 @@ public class MobileBrowseActivity extends MobileActivity
 
         Account account = MediaServiceManager.instance().getSelectedAccount();
         if (account != null) {
-            String name = account.getName() != null ? account.getName() : account.getEmail();
-            mYouAccountText.setText(name != null ? name : getString(R.string.settings_accounts));
-
-            String email = account.getEmail();
-            boolean showEmail = email != null && !email.equals(name);
-            mYouAccountSub.setText(showEmail ? email : null);
-            mYouAccountSub.setVisibility(showEmail ? View.VISIBLE : View.GONE);
+            String name = account.getName();
+            mYouAccountText.setText(name != null && !name.equals(account.getEmail())
+                    ? name : getString(R.string.settings_accounts));
+            bindYouChannelLink(account);
 
             String avatarUrl = account.getAvatarImageUrl();
             if (avatarUrl != null && !avatarUrl.isEmpty()) {
-                com.bumptech.glide.Glide.with(this)
-                        .load(avatarUrl)
-                        .circleCrop()
-                        .placeholder(R.drawable.ic_mobile_account)
-                        .into(mYouAvatar);
+                com.newtube.mobile.ui.common.ChannelAvatars.show(mYouAvatar, avatarUrl);
             } else {
                 mYouAvatar.setImageResource(R.drawable.ic_mobile_account);
             }
@@ -2073,6 +2126,37 @@ public class MobileBrowseActivity extends MobileActivity
             mYouAccountSub.setVisibility(View.GONE);
             mYouAvatar.setImageResource(R.drawable.ic_mobile_account);
         }
+
+        if (mYouShowing) {
+            mYouShelves.refresh();
+        }
+    }
+
+    /** "@handle - View channel", opening the account's own channel; hidden without a handle. */
+    private void bindYouChannelLink(Account account) {
+        String channelName = account instanceof com.liskovsoft.googlecommon.service.oauth.YouTubeAccount
+                ? ((com.liskovsoft.googlecommon.service.oauth.YouTubeAccount) account).getChannelName() : null;
+        String name = channelName != null ? channelName.trim() : "";
+        // An e-mail or a plain name is no handle.
+        boolean known = !name.isEmpty() && name.lastIndexOf('@') <= 0 && name.indexOf(' ') < 0 && !name.equals("@");
+        mYouAccountSub.setVisibility(known ? View.VISIBLE : View.GONE);
+        if (!known) {
+            return;
+        }
+
+        String handle = name.startsWith("@") ? name : "@" + name;
+        String link = getString(R.string.mobile_channel_view);
+        android.text.SpannableString text = new android.text.SpannableString(
+                handle + com.newtube.mobile.ui.common.MetaSeparator.DOT + link + " \u203A");
+        text.setSpan(new android.text.style.ForegroundColorSpan(getColorInt(R.color.mobile_color_on_surface)),
+                0, handle.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        mYouAccountSub.setText(text);
+        mYouAccountSub.setContentDescription(handle + ", " + link);
+        mYouAccountSub.setOnClickListener(v -> {
+            Video channel = new Video();
+            channel.channelId = handle;
+            MediaServiceManager.chooseChannelPresenter(this, channel);
+        });
     }
 
     @Override
@@ -2098,7 +2182,7 @@ public class MobileBrowseActivity extends MobileActivity
             hideMiniPlayer();
         }
 
-        // Tap-feedback spinner (see onVideoClicked): the destination screen is opening (or the
+        // Tap-feedback skeleton (see onVideoClicked): the destination screen is opening (or the
         // user left) - never keep it spinning under the returning grid.
         mContentSwipe.setRefreshing(false);
     }
@@ -2129,6 +2213,7 @@ public class MobileBrowseActivity extends MobileActivity
         mNavHandler.removeCallbacks(mNavRebuild);
         mNavHandler.removeCallbacks(mRunwayCheck);
         cancelFeedSwap(); // NEWTUBE(feed-swap)
+        mYouShelves.cancel();
         mContentGrid.removeCallbacks(mRestoreItemAnimator);
         com.newtube.mobile.ui.common.SubscribedChannels.cancel(); // its callback is this screen
         MiniPlayerBridge.unregisterMiniHost(this);
@@ -2314,6 +2399,7 @@ public class MobileBrowseActivity extends MobileActivity
             // doesn't include (it lives in the You panel). Still drive the presenter so the
             // grid loads; syncNavHighlight no-ops when the section has no tab.
             syncNavHighlight(section.getId());
+            onYouPanelToggled();
 
             if (mPresenter != null) {
                 mPresenter.onSectionFocused(section.getId());
@@ -2379,6 +2465,7 @@ public class MobileBrowseActivity extends MobileActivity
                     mCurrentVideos.addAll(0, visibleFeedItems(group.getVideos()));
                     break;
                 case VideoGroup.ACTION_REMOVE:
+                    mYouShelves.remove(group.getVideos());
                     mCurrentVideos.removeAll(group.getVideos());
                     break;
                 case VideoGroup.ACTION_REMOVE_AUTHOR:
@@ -2533,6 +2620,8 @@ public class MobileBrowseActivity extends MobileActivity
      * History's switch then skipped the fade and the pin).
      */
     private boolean mSectionSwapPending;
+    /** The swap only widens the feed again: the channel row stays, so the grid must not fade in. */
+    private boolean mSwapUnderChannelsRow;
 
     private void parkItemAnimator() {
         if (mParkedItemAnimator == null && mContentGrid.getItemAnimator() != null) {
@@ -2560,7 +2649,7 @@ public class MobileBrowseActivity extends MobileActivity
         // DiffUtil keeps the viewport anchored on a card both sections share; a new section starts
         // at its top.
         mLayoutManager.scrollToPositionWithOffset(0, 0);
-        if (mAdapter.getItemCount() > 0) {
+        if (mAdapter.getItemCount() > 0 && !mSwapUnderChannelsRow) {
             mContentGrid.setAlpha(0f);
             mContentGrid.animate().alpha(1f).setDuration(Motion.FADE_IN_MS)
                     .setInterpolator(Motion.STANDARD).withLayer().start();
@@ -2732,19 +2821,6 @@ public class MobileBrowseActivity extends MobileActivity
         }
         setSkeletonVisible(true);
         mContentSwipe.setRefreshing(false);
-        if (mChannelFilter != null) {
-            return; // NEWTUBE(channel-filter): the channel row above the skeleton stays in sight
-        }
-        // The old cards leave with the item animator's fade, which showed through the skeleton's
-        // gaps: they go under it - once it is on screen (hidden in the same frame, the grid left a
-        // blank frame while the skeleton drew its first). The grid is back when the skeleton leaves.
-        mGridHiddenForSkeleton = true;
-        FrameGate.afterNextFrame(mFeedSkeleton, 50, () -> {
-            if (mGridHiddenForSkeleton && mFeedSkeleton.getVisibility() == View.VISIBLE) {
-                mContentGrid.animate().cancel();
-                mContentGrid.setAlpha(0f);
-            }
-        });
     }
 
     @Override
@@ -2763,7 +2839,7 @@ public class MobileBrowseActivity extends MobileActivity
         }
 
         runOnUiThread(() -> {
-            int index = mCurrentVideos.indexOf(item);
+            int index = mAdapter.getCurrentList().indexOf(item);
             if (index >= 0) {
                 mContentGrid.scrollToPosition(index == 0 ? 0 : index + mChannelsRow.getItemCount());
             }
@@ -2882,11 +2958,10 @@ public class MobileBrowseActivity extends MobileActivity
     public void showProgressBar(boolean show) {
         mProgressShowing = show;
         runOnUiThread(() -> {
-            // Empty grid = first load: card-skeleton ghosts (the old centered spinner over a
-            // black void read as "the app hangs"). Grid with content (FeedCache repaint or
+            // Empty grid = first load: the skeleton. Grid with content (FeedCache repaint or
             // pagination): no overlay at all - the pull-to-refresh indicator covers the
             // user-initiated case, and background refreshes just swap content in when ready.
-            if (show || mFeedSkeleton.getVisibility() != View.VISIBLE) {
+            if (show || !mFeedSkeleton.isLoading()) {
                 setSkeletonVisible(show && mCurrentVideos.isEmpty());
             } else {
                 // NEWTUBE(motion): the presenter says "done" just BEFORE it hands over the rows (in

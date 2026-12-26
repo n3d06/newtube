@@ -13,13 +13,17 @@
     <attr name="newtubeColorBackgroundScrim" format="color" />
     <!-- The search box on the top bar (the page colour in the dark theme). -->
     <attr name="newtubeColorField" format="color" />
-    <!-- Raised surfaces: sheets and dialogs; cards on the page; the comment a replies page is about. -->
+    <!-- Bottom sheets and panels: the page's black in the pure-black theme, as on YouTube. -->
+    <attr name="newtubeColorSheet" format="color" />
+    <!-- Raised surfaces: dialogs; cards on the page; the comment a replies page is about. -->
     <attr name="newtubeColorSurface" format="color" />
     <attr name="newtubeColorCard" format="color" />
     <attr name="newtubeColorCommentParent" format="color" />
-    <!-- NEWTUBE(skeleton): CardSkeletonView - the card it stands in for, and whether it has the feed's columns. -->
-    <declare-styleable name="CardSkeletonView">
-        <attr name="skeletonCard" format="reference" />
+    <!-- SkeletonView: a row of its list, repeated; what stands above; the cards' columns. -->
+    <declare-styleable name="SkeletonView">
+        <attr name="skeletonRow" format="reference" />
+        <attr name="skeletonHeader" format="reference" />
+        <attr name="skeletonRows" format="integer" />
         <attr name="skeletonGrid" format="boolean" />
     </declare-styleable>
 </resources>

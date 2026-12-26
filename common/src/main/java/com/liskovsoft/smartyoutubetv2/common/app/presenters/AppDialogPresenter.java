@@ -7,6 +7,7 @@ import android.os.Looper;
 
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionCategory;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
+import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.AppDialogView;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
@@ -30,6 +31,7 @@ public class AppDialogPresenter extends BasePresenter<AppDialogView> {
     private List<OptionCategory> mCategories;
     private boolean mIsExpandable = true;
     private int mId;
+    private long mMenuItem;
 
     private CharSequence mBackupTitle;
     private List<OptionCategory> mBackupCategories;
@@ -199,7 +201,18 @@ public class AppDialogPresenter extends BasePresenter<AppDialogView> {
         mCategories.add(OptionCategory.singleSwitch(optionItem));
     }
 
+    /**
+     * NEWTUBE(menu-icons): marks the buttons appended from now on as this video menu action
+     * (MainUIData.MENU_ITEM_*), 0 to stop. The phone draws the row's icon by it.
+     */
+    public void setMenuItem(long menuItem) {
+        mMenuItem = menuItem;
+    }
+
     public void appendSingleButton(OptionItem optionItem) {
+        if (mMenuItem != 0 && optionItem instanceof UiOptionItem) {
+            ((UiOptionItem) optionItem).setMenuItem(mMenuItem);
+        }
         mCategories.add(OptionCategory.singleButton(optionItem));
     }
 

@@ -9,8 +9,6 @@
     <color name="mobile_color_on_surface">#FFFFFF</color>
     <color name="mobile_color_on_surface_secondary">#B3FFFFFF</color>
     <color name="mobile_color_placeholder">#2A2A2A</color>
-    <!-- NEWTUBE(motion): the light that sweeps over skeleton blocks (ShimmerLinearLayout). -->
-    <color name="mobile_color_skeleton_highlight">#3D3D3D</color>
     <color name="mobile_color_link">#4FC3F7</color>
     <color name="mobile_color_divider">#22FFFFFF</color>
     <color name="mobile_color_pill">#26FFFFFF</color>
@@ -18,7 +16,6 @@
     <color name="mobile_color_comment_parent">#1A1A1A</color>
     <color name="mobile_color_comment_creator_pill">#24FFFFFF</color>
     <color name="mobile_color_menu_surface">#2A2A2A</color>
-    <color name="mobile_color_comment_handle">#D1FFFFFF</color>
 
     <!-- Tokens added with the light theme; each is what that spot used before it. -->
     <color name="mobile_color_card">#1E1E1E</color>

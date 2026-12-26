@@ -1,6 +1,8 @@
 package com.newtube.mobile;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 
@@ -47,5 +49,23 @@ public class CardMenuMigrationTest {
     public void missingAnchorLeavesOrderAlone() {
         List<Long> order = Arrays.asList(A, SHARE, B);
         assertEquals(order, CardMenuMigration.shareAfterDownload(order));
+    }
+
+    @Test
+    public void phoneOrderLeadsWithYouTubesActions() {
+        assertEquals(Arrays.asList(PLAY_NEXT, DOWNLOAD, SHARE, A, BLOCK, B),
+                CardMenuMigration.phoneOrder(Arrays.asList(A, DOWNLOAD, BLOCK, PLAY_NEXT, B, SHARE)));
+    }
+
+    @Test
+    public void onlyAShippedOrderIsReplaced() {
+        List<Long> stock = Arrays.asList(A, DOWNLOAD, BLOCK, PLAY_NEXT, B, SHARE);
+        long provider = 1L << 52;
+        assertTrue(CardMenuMigration.isShippedOrder(stock, stock));
+        assertTrue(CardMenuMigration.isShippedOrder(
+                Arrays.asList(A, DOWNLOAD, SHARE, PLAY_NEXT, BLOCK, B, provider), stock));
+        assertFalse(CardMenuMigration.isShippedOrder(
+                Arrays.asList(DOWNLOAD, A, SHARE, PLAY_NEXT, BLOCK, B), stock));
+        assertFalse(CardMenuMigration.isShippedOrder(CardMenuMigration.phoneOrder(stock), stock));
     }
 }

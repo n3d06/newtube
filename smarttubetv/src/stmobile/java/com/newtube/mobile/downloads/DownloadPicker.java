@@ -15,6 +15,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.youtubeapi.service.YouTubeMediaItemService;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.browse.MobileBrowseActivity;
+import com.newtube.mobile.ui.common.ChannelAvatars;
 import com.newtube.mobile.ui.common.MetaSeparator;
 import com.newtube.mobile.ui.common.MobileSnackbar;
 
@@ -116,6 +117,8 @@ public final class DownloadPicker {
                 }
                 DownloadItem item = DownloadItem.create(video.videoId, title != null ? title : video.videoId,
                         author, thumb, option);
+                String channelId = ChannelAvatars.channelIdOf(video);
+                item.channelId = channelId != null ? channelId : info.getChannelId();
                 MobileDownloadService.enqueue(context, item);
                 // NEWTUBE(snackbar): confirm with the size, and a way to the Downloads tab.
                 String started = size.isEmpty()

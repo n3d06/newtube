@@ -8,7 +8,7 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="@dimen/mobile_settings_bar_height"
+        android:layout_height="@dimen/mobile_title_bar_height"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -29,11 +29,10 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:paddingStart="@dimen/mobile_settings_title_inset"
             android:paddingEnd="16dp"
             android:textColor="@color/mobile_color_on_surface"
-            android:textSize="@dimen/mobile_settings_title_size"
-            android:fontFamily="sans-serif-medium"
+            android:textSize="18sp"
+            android:textStyle="bold"
             tools:text="Settings" />
 
     </LinearLayout>
@@ -84,7 +83,7 @@
         android:layout_weight="1"
         android:clipToPadding="false"
         android:paddingBottom="16dp"
-        android:scrollbars="vertical"
+        android:scrollbars="none"
         tools:listitem="@layout/item_mobile_settings_row" />
 
 </LinearLayout>

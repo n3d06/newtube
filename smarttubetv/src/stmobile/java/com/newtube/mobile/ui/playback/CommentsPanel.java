@@ -1,11 +1,8 @@
 package com.newtube.mobile.ui.playback;
 
-import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.content.Intent;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Parcelable;
 import android.text.TextUtils;
@@ -14,7 +11,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewPropertyAnimator;
-import android.widget.ImageView;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 
@@ -68,19 +64,19 @@ import io.reactivex.rxjava3.disposables.Disposable;
  *
  * <p>Loading: the first page when the panel opens (or earlier, best effort, once the video plays -
  * {@link #prefetch()}), then page by page as the list nears its end. A failed first page offers
- * Try again; a failed next page keeps the rows and ends the list with a retry row. Back closes the
- * sort menu, then a replies page, then the panel.</p>
+ * Try again; a failed next page keeps the rows and ends the list with a retry row. Back closes a
+ * replies page, then the panel.</p>
  *
- * <p>NEWTUBE(write-comments): signed in, the person can comment ("Add a comment…" at the top of the
- * list), reply (a comment's Reply button, or "Add a reply…" on its replies page; always to the
+ * <p>NEWTUBE(write-comments): signed in, the person can comment (the "Add a comment…" field at
+ * the bottom), reply (a comment's Reply button, or "Add a reply…" on its replies page; always to the
  * thread's top comment, "@handle " first when answering a reply) and delete their own. What they
  * post shows at once - on top of the list or the thread, and on top of any order or replies page
  * loaded later - and what they closed without posting stays as a draft until the video changes.</p>
  */
-final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayout.Callback,
+public final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayout.Callback,
         CommentComposer.Callback {
 
-    interface Host {
+    public interface Host {
         /** A timestamp in a comment on the video that is playing. */
         void onCommentTimestamp(long positionMs);
 
@@ -95,8 +91,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     }
 
     private static final int NO_FAILURE = -1;
-    private static final int FIRST_PAGE_SKELETONS = 6;
-    private static final int REPLIES_SKELETONS = 3;
+    private static final int SKELETONS = 1;
     /** Rows left below the last visible one when the next page is asked for. */
     private static final int PAGE_AHEAD = 5;
     private static final long SHARED_AXIS_MS = 300;
@@ -155,19 +150,25 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     private final Host mHost;
     @Nullable
     private final CommentsService mService;
+    /** Another page's comments (a channel's post): read, not liked, written or deleted. */
+    private final boolean mReadOnly;
     private final CommentsPanelLayout mLayout;
     private final View mTitles;
     private final View mTitleList;
     private final View mTitleReplies;
     private final TextView mCountView;
+    /** The Top / Newest chips. */
     private final View mSort;
-    private final TextView mSortLabel;
-    private final ImageView mSortChevron;
+    private final TextView mSortTop;
+    private final TextView mSortNewest;
     private final View mBack;
-    private final View mHairline;
     private final LinearProgressIndicator mProgress;
+    private final View mListPage;
+    private final View mRepliesPage;
     private final RecyclerView mList;
     private final RecyclerView mReplies;
+    /** "Add a comment…" / "Add a reply…" under the pages: opens the composer. */
+    private final TextView mComposeField;
     private final CommentsAdapter mListAdapter;
     private final CommentsAdapter mRepliesAdapter;
     private final View mLoadState;
@@ -176,8 +177,6 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     private final OnBackPressedCallback mBackCallback;
     @Nullable
     private BackEventCompat mLastBackEvent;
-    @Nullable
-    private PopupWindow mSortMenu;
 
     // --- The video the panel is about; everything below belongs to it.
     @Nullable
@@ -209,13 +208,9 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     private boolean mViewResetPending;
     /** The list page is fading from one sort order's rows to the other's (see swapList). */
     private boolean mListSwapping;
-    /** The sort menu while it fades out (kept so teardown can still remove it). */
-    @Nullable
-    private PopupWindow mClosingMenu;
     private boolean mReleased;
     @Nullable
     private android.animation.ValueAnimator mPageAnimator;
-    private boolean mHairlineShown;
 
     // --- NEWTUBE(write-comments)
     @Nullable
@@ -263,15 +258,24 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     private PopupWindow mCommentMenu;
 
     CommentsPanel(FragmentActivity activity, CommentsPanelLayout layout, Host host) {
+        this(activity, layout, host, null);
+    }
+
+    /** {@code readOnlyService}: where the comments come from when they can only be read; null = the videos' own. */
+    public CommentsPanel(FragmentActivity activity, CommentsPanelLayout layout, Host host,
+                         @Nullable CommentsService readOnlyService) {
+        mReadOnly = readOnlyService != null;
         mActivity = activity;
         mHost = host;
         mLayout = layout;
         mDensity = activity.getResources().getDisplayMetrics().density;
-        CommentsService service = null;
-        try {
-            service = YouTubeServiceManager.instance().getCommentsService();
-        } catch (RuntimeException e) {
-            // No service, no comments: the entry stays hidden without a key anyway.
+        CommentsService service = readOnlyService;
+        if (service == null) {
+            try {
+                service = YouTubeServiceManager.instance().getCommentsService();
+            } catch (RuntimeException e) {
+                // No service, no comments: the entry stays hidden without a key anyway.
+            }
         }
         mService = service;
 
@@ -280,11 +284,12 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         mTitleReplies = layout.findViewById(R.id.comments_title_replies);
         mCountView = layout.findViewById(R.id.comments_count);
         mSort = layout.findViewById(R.id.comments_sort);
-        mSortLabel = layout.findViewById(R.id.comments_sort_label);
-        mSortChevron = layout.findViewById(R.id.comments_sort_chevron);
+        mSortTop = layout.findViewById(R.id.comments_sort_top);
+        mSortNewest = layout.findViewById(R.id.comments_sort_newest);
         mBack = layout.findViewById(R.id.comments_back);
-        mHairline = layout.findViewById(R.id.comments_hairline);
         mProgress = layout.findViewById(R.id.comments_progress);
+        mListPage = layout.findViewById(R.id.comments_list_page);
+        mRepliesPage = layout.findViewById(R.id.comments_replies_page);
         mList = layout.findViewById(R.id.comments_list);
         mReplies = layout.findViewById(R.id.comments_replies);
         mLoadState = layout.findViewById(R.id.mobile_page_load_state);
@@ -296,19 +301,24 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         iconParams.width = iconParams.height = Math.round(64 * mDensity);
         stateIcon.setLayoutParams(iconParams);
 
-        mListAdapter = new CommentsAdapter(this);
-        mRepliesAdapter = new CommentsAdapter(this);
-        mListAdapter.setCompose(R.string.mobile_comments_add_hint);
-        mRepliesAdapter.setCompose(R.string.mobile_comments_reply_hint);
+        mListAdapter = new CommentsAdapter(this, mReadOnly);
+        mRepliesAdapter = new CommentsAdapter(this, mReadOnly);
+        layout.findViewById(R.id.comments_compose).setVisibility(mReadOnly ? View.GONE : View.VISIBLE);
+        View composeRow = layout.findViewById(R.id.comments_compose_row);
+        mComposeField = layout.findViewById(R.id.comments_compose_field);
+        composeRow.setOnClickListener(v -> onComposeClicked());
         setUpList(mList, mListAdapter);
         setUpList(mReplies, mRepliesAdapter);
 
         layout.setCallback(this);
         layout.findViewById(R.id.comments_close).setOnClickListener(v -> close());
         mBack.setOnClickListener(v -> leaveReplies());
-        mSort.setOnClickListener(v -> showSortMenu());
+        for (TextView chip : new TextView[]{mSortTop, mSortNewest}) {
+            chip.setOnClickListener(v -> setSort(chip == mSortNewest));
+            chip.setContentDescription(activity.getString(R.string.mobile_comments_sort_description, chip.getText()));
+        }
         ViewCompat.setAccessibilityPaneTitle(layout.getSheet(), activity.getString(R.string.mobile_comments_title));
-        updateSortLabel();
+        updateSortChips();
 
         mBackCallback = new OnBackPressedCallback(false) {
             @Override
@@ -353,9 +363,6 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                if (isActivePage(recyclerView)) {
-                    updateHairline(true);
-                }
                 if (dy > 0) {
                     maybeLoadMore(recyclerView);
                 }
@@ -364,7 +371,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     }
 
     /**
-     * Rows fade in where skeletons were (150ms) and move when a footer changes; a whole page being
+     * Rows fade in where the skeleton was (150ms) and move when a footer changes; a whole page being
      * replaced (a sort switch, a replies page opening) is not animated row by row - the page's
      * own fade or slide carries it, and a second, row-level fade on top read as a flicker.
      */
@@ -465,7 +472,6 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         if (Helpers.equals(videoId, mVideoId)) {
             return;
         }
-        dismissSortMenu(false);
         dismissCommentMenu();
         cancelRequests();
         closeComposer();
@@ -506,13 +512,13 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         replaceContent(mRepliesAdapter, null, null, new ArrayList<>(), 0, CommentsAdapter.FOOTER_NONE);
         mListAdapter.setCreatorHandle(null);
         mRepliesAdapter.setCreatorHandle(null);
-        updateSortLabel();
+        updateSortChips();
         updateCount();
         mSort.setVisibility(View.VISIBLE);
     }
 
     /** The video's metadata named where its comments are (null keys = comments are off). */
-    void setSource(@Nullable String videoId, @Nullable String topKey, @Nullable String newestKey,
+    public void setSource(@Nullable String videoId, @Nullable String topKey, @Nullable String newestKey,
                    @Nullable String count) {
         if (!Helpers.equals(videoId, mVideoId)) {
             onVideoChanged(videoId);
@@ -539,7 +545,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         return mTop != null;
     }
 
-    boolean isOpen() {
+    public boolean isOpen() {
         return mLayout.isOpen();
     }
 
@@ -561,7 +567,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     // Open / close
     // ---------------------------------------------------------------------------------
 
-    void open() {
+    public void open() {
         Feed feed = currentFeed();
         if (feed == null || mLayout.isOpen() || mReleased) {
             return;
@@ -591,14 +597,12 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         mHost.onCommentsPanelShown(true);
     }
 
-    void close() {
-        dismissSortMenu(false);
+    public void close() {
         mLayout.close();
     }
 
     /** Minimize: the panel went with the watch page; it is closed when the player comes back. */
-    void closeImmediately() {
-        dismissSortMenu(false);
+    public void closeImmediately() {
         dismissCommentMenu();
         closeComposer();
         dismissDeleteDialog();
@@ -615,7 +619,6 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             return;
         }
         if (suspended) {
-            dismissSortMenu(false);
             dismissCommentMenu();
             closeComposer();
             dismissDeleteDialog();
@@ -657,9 +660,8 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     }
 
     /** The activity is going: nothing here may start again (requests, fades, posted work). */
-    void release() {
+    public void release() {
         mReleased = true;
-        dismissSortMenu(false);
         dismissCommentMenu();
         closeComposer();
         dismissDeleteDialog();
@@ -678,7 +680,6 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         }
         mBackCallback.setEnabled(false);
         mHost.onCommentsPanelShown(false);
-        dismissSortMenu(false);
         dismissCommentMenu();
         closeComposer();
         dismissDeleteDialog();
@@ -690,9 +691,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     }
 
     private void onBack(@Nullable BackEventCompat lastEvent) {
-        if (mSortMenu != null) {
-            dismissSortMenu(true);
-        } else if (mThreadParent != null) {
+        if (mThreadParent != null) {
             leaveReplies();
         } else {
             mLayout.handleBack(lastEvent);
@@ -798,7 +797,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         }
         feed.failure = NO_FAILURE;
         hideState();
-        replaceContent(mListAdapter, null, null, feed.entries, FIRST_PAGE_SKELETONS, CommentsAdapter.FOOTER_NONE);
+        replaceContent(mListAdapter, null, null, feed.entries, SKELETONS, CommentsAdapter.FOOTER_NONE);
         loadFirstPage(feed);
     }
 
@@ -876,7 +875,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             // The replies page's first page failed: its retry row asks for it again.
             adapterFor(feed).setFooter(CommentsAdapter.FOOTER_NONE);
             replaceContent(adapterFor(feed), mThreadParent, labelFor(mThreadParent), feed.entries,
-                    REPLIES_SKELETONS, CommentsAdapter.FOOTER_NONE);
+                    SKELETONS, CommentsAdapter.FOOTER_NONE);
             loadFirstPage(feed);
             return;
         }
@@ -947,7 +946,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     // The list page
     // ---------------------------------------------------------------------------------
 
-    /** Show {@code feed} on the list page as it stands: rows, its failure, or skeletons + a load. */
+    /** Show {@code feed} on the list page as it stands: rows, its failure, or the skeleton + a load. */
     private void bindFeedToList(Feed feed, boolean restoreScroll) {
         if (feed.loaded) {
             if (feed.entries.isEmpty()) {
@@ -963,7 +962,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
                     ? R.string.mobile_empty_no_connection : R.string.mobile_comments_load_error, true);
         } else {
             hideState();
-            replaceContent(mListAdapter, null, null, feed.entries, FIRST_PAGE_SKELETONS, CommentsAdapter.FOOTER_NONE);
+            replaceContent(mListAdapter, null, null, feed.entries, SKELETONS, CommentsAdapter.FOOTER_NONE);
             loadFirstPage(feed);
         }
         LinearLayoutManager manager = (LinearLayoutManager) mList.getLayoutManager();
@@ -976,7 +975,6 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
                 manager.scrollToPositionWithOffset(0, 0);
             }
         }
-        updateHairline(false);
     }
 
     private void saveScroll() {
@@ -1002,11 +1000,9 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     // Sort
     // ---------------------------------------------------------------------------------
 
-    private void updateSortLabel() {
-        int label = mNewestSelected ? R.string.mobile_comments_sort_newest : R.string.mobile_comments_sort_top;
-        mSortLabel.setText(label);
-        mSort.setContentDescription(mActivity.getString(R.string.mobile_comments_sort_description,
-                mActivity.getString(label)));
+    private void updateSortChips() {
+        mSortTop.setSelected(!mNewestSelected);
+        mSortNewest.setSelected(mNewestSelected);
     }
 
     private void updateCount() {
@@ -1014,69 +1010,12 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         mCountView.setVisibility(TextUtils.isEmpty(mCount) ? View.GONE : View.VISIBLE);
     }
 
-    private void showSortMenu() {
-        if (mSortMenu != null || mNewest == null || mThreadParent != null || mPageTransition
-                || mListSwapping || mReleased) {
-            return;
-        }
-        View content = LayoutInflater.from(mActivity).inflate(R.layout.mobile_comments_sort_menu,
-                (ViewGroup) mLayout, false);
-        content.findViewById(R.id.comments_sort_top_check).setVisibility(mNewestSelected ? View.INVISIBLE : View.VISIBLE);
-        content.findViewById(R.id.comments_sort_newest_check).setVisibility(mNewestSelected ? View.VISIBLE : View.INVISIBLE);
-        content.findViewById(R.id.comments_sort_top).setOnClickListener(v -> {
-            dismissSortMenu(true);
-            setSort(false);
-        });
-        content.findViewById(R.id.comments_sort_newest).setOnClickListener(v -> {
-            dismissSortMenu(true);
-            setSort(true);
-        });
-        content.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-
-        PopupWindow menu = new PopupWindow(content, ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, true);
-        menu.setAnimationStyle(0);
-        menu.setOutsideTouchable(true);
-        menu.setElevation(8 * mDensity);
-        menu.setOnDismissListener(() -> {
-            if (mSortMenu == menu) {
-                mSortMenu = null;
-            }
-            mSortChevron.animate().rotation(0f).setStartDelay(0).setDuration(MENU_GROW_MS)
-                    .setInterpolator(CommentsPanelLayout.STANDARD).start();
-        });
-        mSortMenu = menu;
-
-        // Grows from under the sort button, its end edge on the button's.
-        int[] at = new int[2];
-        mSort.getLocationInWindow(at);
-        boolean rtl = ViewCompat.getLayoutDirection(mLayout) == ViewCompat.LAYOUT_DIRECTION_RTL;
-        int width = content.getMeasuredWidth();
-        int x = rtl ? at[0] : at[0] + mSort.getWidth() - width;
-        int y = at[1] + mSort.getHeight() - Math.round(4 * mDensity);
-        // LEFT, not START: x is measured from the window's left edge in both directions.
-        menu.showAtLocation(mLayout, Gravity.TOP | Gravity.LEFT, Math.max(0, x), y);
-
-        content.setPivotX(rtl ? width * 0.15f : width * 0.85f);
-        content.setPivotY(0f);
-        content.setScaleX(0.85f);
-        content.setScaleY(0.85f);
-        content.setAlpha(0f);
-        content.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(MENU_GROW_MS)
-                .setInterpolator(CommentsPanelLayout.EMPHASIZED_DECELERATE).start();
-        content.animate().alpha(1f).setStartDelay(0).setDuration(MENU_FADE_MS).setInterpolator(null).start();
-        mSortChevron.animate().rotation(180f).setStartDelay(0).setDuration(MENU_GROW_MS)
-                .setInterpolator(CommentsPanelLayout.STANDARD).start();
-    }
-
     /**
      * NEWTUBE(theme): the app changed theme under an open panel (the player re-colours its page in
      * place). The panel's own views are re-coloured with the page and its lists' rows rebuilt;
-     * here the comments forget the link colour baked into their text, and the sort menu - a popup
-     * with the old colours - closes.
+     * here the comments forget the link colour baked into their text.
      */
     void onThemeChanged() {
-        dismissSortMenu(false);
         dismissCommentMenu();
         closeComposer();
         dismissDeleteDialog();
@@ -1092,51 +1031,21 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         }
     }
 
-    private void dismissSortMenu(boolean animate) {
-        if (!animate && mClosingMenu != null) {
-            // A fade already under way: teardown can't wait for it.
-            PopupWindow closing = mClosingMenu;
-            mClosingMenu = null;
-            if (closing.getContentView() != null) {
-                closing.getContentView().animate().cancel();
-            }
-            closing.dismiss();
-        }
-        PopupWindow menu = mSortMenu;
-        if (menu == null) {
-            return;
-        }
-        mSortMenu = null;
-        View content = menu.getContentView();
-        if (!animate || content == null || !menu.isShowing()) {
-            menu.dismiss();
-            return;
-        }
-        mClosingMenu = menu;
-        content.animate().cancel();
-        content.animate().alpha(0f).setStartDelay(0).setDuration(100).setInterpolator(null)
-                .withEndAction(() -> {
-                    if (mClosingMenu == menu) {
-                        mClosingMenu = null;
-                    }
-                    menu.dismiss();
-                }).start();
-    }
-
     private void setSort(boolean newest) {
-        if (newest == mNewestSelected || mSortPending || mListSwapping || (newest && mNewest == null)) {
+        if (newest == mNewestSelected || mSortPending || mListSwapping || (newest && mNewest == null)
+                || mThreadParent != null || mPageTransition || mReleased) {
             return;
         }
         Feed from = currentFeed();
         saveScroll();
         mNewestSelected = newest;
-        updateSortLabel();
+        updateSortChips();
         Feed to = currentFeed();
         if (to == null) {
             return;
         }
         if (from == null || !from.loaded || from.entries.isEmpty()) {
-            // Nothing worth keeping on screen: show the other order at once (skeletons or rows).
+            // Nothing worth keeping on screen: show the other order at once (skeleton or rows).
             bindFeedToList(to, true);
             return;
         }
@@ -1182,7 +1091,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         mSortPending = false;
         mProgress.hide();
         mNewestSelected = !mNewestSelected;
-        updateSortLabel();
+        updateSortChips();
         Feed restored = currentFeed();
         if (restored != null && mThreadParent == null) {
             // Rebound, not assumed: the panel may have been closed and reopened meanwhile.
@@ -1202,12 +1111,11 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
                 || mListSwapping || !mLayout.isOpen()) {
             return;
         }
-        dismissSortMenu(false);
         dismissCommentMenu();
         saveScroll();
         mThreadParent = entry;
         mThread = new Feed(entry.item.getNestedCommentsKey(), true);
-        replaceContent(mRepliesAdapter, entry, labelFor(entry), mThread.entries, REPLIES_SKELETONS,
+        replaceContent(mRepliesAdapter, entry, labelFor(entry), mThread.entries, SKELETONS,
                 CommentsAdapter.FOOTER_NONE);
         LinearLayoutManager manager = (LinearLayoutManager) mReplies.getLayoutManager();
         if (manager != null) {
@@ -1246,10 +1154,10 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         mPageTransition = true;
         float dir = isRtl() ? -1f : 1f;
         float shift = 30 * mDensity * dir;
-        float titleShift = 40 * mDensity * dir;
+        float titleShift = 32 * mDensity * dir;
         float backShift = -10 * mDensity * dir;
-        View out = forward ? mList : mReplies;
-        View in = forward ? mReplies : mList;
+        View out = forward ? mListPage : mRepliesPage;
+        View in = forward ? mRepliesPage : mListPage;
         View titleOut = forward ? mTitleList : mTitleReplies;
         View titleIn = forward ? mTitleReplies : mTitleList;
         float outTo = forward ? -shift : shift;
@@ -1257,22 +1165,17 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         float titlesFrom = mTitles.getTranslationX();
         float titlesTo = forward ? titleShift : 0f;
         float backFrom = mBack.getAlpha();
-        float sortFrom = mSort.getAlpha();
-        boolean sortShown = mNewest != null;
+        updateComposeHint();
 
-        for (View view : new View[]{out, in, titleOut, titleIn, mBack, mSort, mTitles}) {
+        for (View view : new View[]{out, in, titleOut, titleIn, mBack, mTitles}) {
             view.animate().cancel();
         }
         in.setVisibility(View.VISIBLE);
         titleIn.setVisibility(View.VISIBLE);
         mBack.setVisibility(View.VISIBLE);
         mBack.setEnabled(forward);
-        mSort.setEnabled(!forward);
         out.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         in.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-        mHairline.animate().cancel();
-        mHairline.animate().alpha(0f).setStartDelay(0).setDuration(QUICK_FADE_MS).start();
-        mHairlineShown = false;
 
         android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
         animator.setDuration(SHARED_AXIS_MS);
@@ -1291,11 +1194,6 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             float back = clamp(ms / 200f);
             mBack.setAlpha(forward ? backFrom + (1f - backFrom) * back : backFrom * (1f - back));
             mBack.setTranslationX(forward ? backShift * (1f - move) : backShift * move);
-            if (sortShown) {
-                float sort = forward ? sortFrom * (1f - clamp(ms / QUICK_FADE_MS))
-                        : sortFrom + (1f - sortFrom) * clamp((ms - FADE_OUT_MS) / QUICK_FADE_MS);
-                mSort.setAlpha(sort);
-            }
         });
         animator.addListener(new android.animation.AnimatorListenerAdapter() {
             private boolean mCancelled;
@@ -1323,9 +1221,9 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
                     replaceContent(mRepliesAdapter, null, null, new ArrayList<>(), 0, CommentsAdapter.FOOTER_NONE);
                     mThread = null;
                 }
-                updateHairline(true);
                 // TalkBack lands on the new page's way back (or on the list's sort control).
-                View focus = forward ? mBack : mSort.getVisibility() == View.VISIBLE ? mSort : mList;
+                View focus = forward ? mBack : mSort.getVisibility() != View.VISIBLE ? mList
+                        : mNewestSelected ? mSortNewest : mSortTop;
                 focus.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED);
             }
         });
@@ -1345,24 +1243,24 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             mListSwapping = false;
             mSortPending = false;
         }
-        for (View view : new View[]{mList, mReplies, mTitles, mTitleList, mTitleReplies, mBack, mSort}) {
+        for (View view : new View[]{mListPage, mRepliesPage, mList, mTitles, mTitleList, mTitleReplies, mBack}) {
             view.animate().cancel();
             view.setTranslationX(0f);
         }
-        mList.setVisibility(View.VISIBLE);
         mList.setAlpha(1f);
-        mList.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-        mReplies.setVisibility(View.INVISIBLE);
-        mReplies.setAlpha(1f);
-        mReplies.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        mListPage.setVisibility(View.VISIBLE);
+        mListPage.setAlpha(1f);
+        mListPage.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        mRepliesPage.setVisibility(View.INVISIBLE);
+        mRepliesPage.setAlpha(1f);
+        mRepliesPage.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         mTitleList.setVisibility(View.VISIBLE);
         mTitleList.setAlpha(1f);
         mTitleReplies.setVisibility(View.INVISIBLE);
         mTitleReplies.setAlpha(0f);
         mBack.setVisibility(View.INVISIBLE);
         mBack.setAlpha(0f);
-        mSort.setAlpha(1f);
-        mSort.setEnabled(true);
+        updateComposeHint();
     }
 
     /** The list page's fades (sort switches). Linear, no delay - set every time, since a view's
@@ -1394,48 +1292,36 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         return list == activePage();
     }
 
-    /** The hairline under the header shows once the page is scrolled away from its top. */
-    private void updateHairline(boolean animate) {
-        RecyclerView page = activePage();
-        boolean show = page != null && page.canScrollVertically(-1) && !mPageTransition;
-        if (show == mHairlineShown && animate) {
-            return;
-        }
-        mHairlineShown = show;
-        mHairline.animate().cancel();
-        if (animate) {
-            mHairline.animate().alpha(show ? 1f : 0f).setStartDelay(0).setDuration(QUICK_FADE_MS).start();
-        } else {
-            mHairline.setAlpha(show ? 1f : 0f);
-        }
-    }
-
     // ---------------------------------------------------------------------------------
     // Row actions
     // ---------------------------------------------------------------------------------
 
     @Override
     public void onLikeClicked(CommentsAdapter.Entry entry) {
-        if (WatchActionFeedback.blockIfSignedOut(mActivity, R.string.mobile_comments_sign_in_to_like)) {
+        if (mReadOnly || WatchActionFeedback.blockIfSignedOut(mActivity, R.string.mobile_comments_sign_in_to_like)) {
             return;
         }
         // NEWTUBE(haptics): the like takes effect - the watch page's like clicks the same way.
         com.newtube.mobile.ui.common.Haptics.click(mActivity.getWindow().getDecorView());
         boolean liked = !entry.liked;
         entry.liked = liked;
-        String count = entry.likeCount;
-        if (TextUtils.isEmpty(count)) {
-            count = "0";
-        }
-        if (Helpers.isInteger(count)) {
-            int value = Helpers.parseInt(count) + (liked ? 1 : -1);
-            entry.likeCount = value > 0 ? String.valueOf(value) : null;
-        }
+        entry.likeCount = countAfterLike(entry.likeCount, liked);
         notifyEntry(entry, CommentsAdapter.PAYLOAD_LIKE);
         String key = entry.item.getNestedCommentsKey();
         if (key != null && mService != null) {
             RxHelper.execute(mService.toggleLikeObserve(key));
         }
+    }
+
+    /** One more or one fewer; null = none. A shortened count ("1.2K") stays as it is. */
+    @Nullable
+    public static String countAfterLike(@Nullable String count, boolean liked) {
+        String known = TextUtils.isEmpty(count) ? "0" : count;
+        if (!Helpers.isInteger(known)) {
+            return count;
+        }
+        int value = Helpers.parseInt(known) + (liked ? 1 : -1);
+        return value > 0 ? String.valueOf(value) : null;
     }
 
     private void notifyEntry(CommentsAdapter.Entry entry, Object payload) {
@@ -1456,35 +1342,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
             return;
         }
         if (span.url != null) {
-            openUrl(span.url);
-        }
-    }
-
-    private void openUrl(String url) {
-        Uri uri = Uri.parse(url);
-        // YouTube wraps outside links in its redirect page: go straight to the address itself.
-        String host = uri.getHost();
-        if (host != null && host.endsWith("youtube.com") && "/redirect".equals(uri.getPath())) {
-            String target = uri.getQueryParameter("q");
-            if (!TextUtils.isEmpty(target)) {
-                uri = Uri.parse(target);
-                host = uri.getHost();
-            }
-        }
-        Intent intent = new Intent(Intent.ACTION_VIEW, uri);
-        if (host != null && (host.endsWith("youtube.com") || host.equals("youtu.be"))) {
-            // A YouTube address is ours to open (the manifest takes these links).
-            intent.setPackage(mActivity.getPackageName());
-        }
-        try {
-            mActivity.startActivity(intent);
-        } catch (ActivityNotFoundException e) {
-            intent.setPackage(null);
-            try {
-                mActivity.startActivity(intent);
-            } catch (ActivityNotFoundException ignored) {
-                // Nothing on the device opens it.
-            }
+            com.newtube.mobile.ui.common.Links.open(mActivity, span.url);
         }
     }
 
@@ -1514,7 +1372,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
     // NEWTUBE(write-comments): commenting, replying, deleting
     // ---------------------------------------------------------------------------------
 
-    /** Who is signed in: their avatar on the "Add a comment…" rows, their handle for the ⋮. */
+    /** Who is signed in: their avatar in the composer, their handle for the ⋮. */
     private void refreshAccount() {
         Account account = null;
         try {
@@ -1535,11 +1393,7 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         mUiTest = uiTest;
         mMyHandle = handle;
         mAccountKey = accountKey;
-        if (!Helpers.equals(photo, mMyPhoto)) {
-            mMyPhoto = photo;
-            mListAdapter.setComposePhoto(photo);
-            mRepliesAdapter.setComposePhoto(photo);
-        }
+        mMyPhoto = photo;
         if (ownerChanged) {
             // Another account (or none): the ⋮ follows whose comments these are.
             mListAdapter.notifyItemRangeChanged(0, mListAdapter.getItemCount());
@@ -1572,6 +1426,9 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
 
     @Override
     public boolean isOwnComment(CommentsAdapter.Entry entry) {
+        if (mReadOnly) {
+            return false;
+        }
         if (!mSignedIn) {
             return mUiTest;
         }
@@ -1582,18 +1439,15 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         return mMyHandle != null && mMyHandle.equals(normalizeHandle(entry.item.getAuthorName()));
     }
 
-    @Override
-    public void onComposeClicked(boolean reply) {
-        if (mPageTransition) {
-            return;
+    private void onComposeClicked() {
+        if (!mPageTransition) {
+            compose(mThreadParent, null);
         }
-        if (reply) {
-            if (mThreadParent != null) {
-                compose(mThreadParent, null);
-            }
-        } else {
-            compose(null, null);
-        }
+    }
+
+    private void updateComposeHint() {
+        mComposeField.setText(mThreadParent != null
+                ? R.string.mobile_comments_reply_hint : R.string.mobile_comments_add_hint);
     }
 
     /** Replies go to the thread's top comment; answering a reply names its author first. */
@@ -1625,7 +1479,6 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         if (!mUiTest && WatchActionFeedback.blockIfSignedOut(mActivity, R.string.mobile_comments_sign_in_to_comment)) {
             return;
         }
-        dismissSortMenu(false);
         dismissCommentMenu();
         mComposeParent = parent;
         mComposePrefill = prefill;
@@ -1881,16 +1734,23 @@ final class CommentsPanel implements CommentsAdapter.Listener, CommentsPanelLayo
         return removed;
     }
 
-    /** The ⋮ of the person's own comment: Delete, growing from under the button. */
+    /** A comment's ⋮: Copy, and Delete on the person's own, growing from under the button. */
     @Override
     public void onMoreClicked(CommentsAdapter.Entry entry, View anchor) {
-        if (mCommentMenu != null || mReleased || mPageTransition || !isOwnComment(entry)) {
+        if (mCommentMenu != null || mReleased || mPageTransition) {
             return;
         }
-        dismissSortMenu(false);
         View content = LayoutInflater.from(mActivity).inflate(R.layout.mobile_comment_menu,
                 (ViewGroup) mLayout, false);
-        content.findViewById(R.id.comment_menu_delete).setOnClickListener(v -> {
+        View copy = content.findViewById(R.id.comment_menu_copy);
+        copy.setVisibility(TextUtils.isEmpty(entry.item.getMessage()) ? View.GONE : View.VISIBLE);
+        copy.setOnClickListener(v -> {
+            dismissCommentMenu();
+            onCopy(entry);
+        });
+        View delete = content.findViewById(R.id.comment_menu_delete);
+        delete.setVisibility(isOwnComment(entry) ? View.VISIBLE : View.GONE);
+        delete.setOnClickListener(v -> {
             dismissCommentMenu();
             onDeleteClicked(entry);
         });

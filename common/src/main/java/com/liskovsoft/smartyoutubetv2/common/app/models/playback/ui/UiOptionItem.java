@@ -17,6 +17,7 @@ public class UiOptionItem implements OptionItem {
     private OptionItem[] mRadioItems;
     private ChatReceiver mChatReceiver;
     private CommentsReceiver mCommentsReceiver;
+    private long mMenuItem;
 
     public static List<OptionItem> from(List<FormatItem> formats, OptionCallback callback) {
         return from(formats, callback, null);
@@ -113,6 +114,15 @@ public class UiOptionItem implements OptionItem {
         }
 
         return null;
+    }
+
+    /** NEWTUBE(menu-icons): which video menu action this is, a MainUIData.MENU_ITEM_* id; 0 for any other option. */
+    public static long menuItemOf(OptionItem option) {
+        return option instanceof UiOptionItem ? ((UiOptionItem) option).mMenuItem : 0;
+    }
+
+    public void setMenuItem(long menuItem) {
+        mMenuItem = menuItem;
     }
 
     @Override

@@ -12,10 +12,22 @@
     android:layout_height="wrap_content"
     android:background="?attr/selectableItemBackground"
     android:gravity="center_vertical"
-    android:minHeight="56dp"
+    android:minHeight="48dp"
     android:orientation="horizontal"
-    android:paddingStart="16dp"
+    android:paddingStart="20dp"
     android:paddingEnd="16dp">
+
+    <!-- Only the menu of a video has icons (DialogRowAdapter). -->
+    <ImageView
+        android:id="@+id/dialog_row_icon"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginEnd="20dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        android:tint="@color/mobile_color_on_surface"
+        tools:src="@drawable/ic_menu_play_next"
+        tools:visibility="visible" />
 
     <LinearLayout
         android:layout_width="0dp"
@@ -30,7 +42,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textColor="@color/mobile_color_on_surface"
-            android:textSize="16sp"
+            android:textSize="15sp"
             tools:text="Option title" />
 
         <TextView

@@ -41,7 +41,7 @@ import java.util.Set;
  */
 public final class FeedCache {
     private static final String TAG = FeedCache.class.getSimpleName();
-    /** Disk cap: a couple of screenfuls — enough to kill the skeleton, cheap to parse. */
+    /** Disk cap: a couple of screenfuls — enough to kill the spinner, cheap to parse. */
     private static final int MAX_PERSISTED_PER_SECTION = 40;
     private static final String SNAPSHOT_DIR = "feed_snapshots";
     private static final Map<Integer, List<Video>> sSnapshots = new HashMap<>();
@@ -157,7 +157,7 @@ public final class FeedCache {
 
     /**
      * NEWTUBE(motion): the section's snapshot is the previous session's (restored from disk, not
-     * yet refetched). Home shows the loading skeleton over it rather than those cards: they were
+     * yet refetched). Home shows the loading spinner over it rather than those cards: they were
      * then replaced by the fresh feed in one cut a moment later, which read as a glitch (owner,
      * 2026-09-30). They stay the fallback when that first load fails.
      */

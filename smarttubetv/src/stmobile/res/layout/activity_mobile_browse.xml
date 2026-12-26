@@ -32,10 +32,9 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingHorizontal="@dimen/mobile_card_spacing"
             android:paddingTop="@dimen/mobile_title_bar_height"
             android:paddingBottom="@dimen/mobile_card_spacing"
-            android:scrollbars="vertical"
+            android:scrollbars="none"
             tools:listitem="@layout/item_video_card" />
 
     </com.newtube.mobile.ui.common.HapticSwipeRefreshLayout>
@@ -57,7 +56,7 @@
         android:layout_width="48dp"
         android:layout_height="@dimen/mobile_title_bar_height"
         android:layout_marginStart="4dp"
-        android:background="@drawable/bg_top_bar_button"
+        android:background="@null"
         android:contentDescription="@string/mobile_dialog_back"
         android:padding="12dp"
         android:src="@drawable/ic_mobile_back_arrow"
@@ -87,7 +86,7 @@
         android:id="@+id/mobile_cast_button"
         android:layout_width="48dp"
         android:layout_height="@dimen/mobile_title_bar_height"
-        android:background="@drawable/bg_top_bar_button"
+        android:background="@null"
         android:contentDescription="@string/mobile_cast_button"
         android:padding="12dp"
         android:src="@drawable/ic_mobile_cast"
@@ -99,7 +98,7 @@
         android:layout_width="48dp"
         android:layout_height="@dimen/mobile_title_bar_height"
         android:layout_marginEnd="4dp"
-        android:background="@drawable/bg_top_bar_button"
+        android:background="@null"
         android:contentDescription="@string/mobile_search_button"
         android:padding="12dp"
         android:src="@drawable/ic_mobile_search"
@@ -123,7 +122,6 @@
          a zero-size point - which is exactly why the signed-out Subscriptions/Playlists
          sections used to render as a blank black area with no message. Independent
          anchors keep the placeholder centered and visible over the (empty) content area.
-         (First-load progress is the card skeleton above, not a spinner.)
     -->
     <LinearLayout
         android:id="@+id/mobile_error_container"
@@ -164,10 +162,40 @@
 
     </LinearLayout>
 
+    <!-- NEWTUBE(channels-page): "All subscriptions", over the Channels section's cards. -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:scrollbars="none"
+        android:id="@+id/mobile_channels_page"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="?attr/newtubeColorBackground"
+        android:clipToPadding="false"
+        android:paddingBottom="8dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/mobile_bottom_nav"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/mobile_title_bar" />
+
+    <!-- Until the bells of its first screen are known. -->
+    <com.newtube.mobile.ui.common.SkeletonView
+        android:id="@+id/mobile_channels_page_loading"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:background="?attr/newtubeColorBackground"
+        app:layout_constraintBottom_toBottomOf="@id/mobile_channels_page"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@id/mobile_channels_page"
+        app:skeletonHeader="@layout/item_mobile_skeleton_chip"
+        app:skeletonRow="@layout/item_mobile_skeleton_channel"
+        app:skeletonRows="14" />
+
     <!-- "You" tab (replaces the old navigation drawer + top-bar settings icon): account row,
          every enabled BrowsePresenter section that isn't in the bottom nav, then Settings.
          Rows are inflated from item_mobile_you_row in MobileBrowseActivity.rebuildYouRows(). -->
     <ScrollView
+        android:scrollbars="none"
         android:id="@+id/mobile_you_panel"
         android:layout_width="0dp"
         android:layout_height="0dp"
@@ -186,8 +214,8 @@
             android:paddingBottom="16dp">
 
             <!-- Account header, official-app style: circular avatar (real account image via
-                 Glide when signed in), name + email, chevron. Tap = sign in when signed out,
-                 manage/switch accounts when signed in. -->
+                 Glide when signed in), name, handle with a link to the own channel, chevron.
+                 Tap = sign in when signed out, manage/switch accounts when signed in. -->
             <LinearLayout
                 android:id="@+id/mobile_you_account_row"
                 android:layout_width="match_parent"
@@ -197,13 +225,13 @@
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="20dp"
-                android:paddingVertical="20dp">
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="16dp">
 
                 <ImageView
                     android:id="@+id/mobile_you_avatar"
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
+                    android:layout_width="72dp"
+                    android:layout_height="72dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_mobile_account" />
 
@@ -222,14 +250,16 @@
                         android:maxLines="1"
                         android:text="@string/dialog_add_account"
                         android:textColor="@color/mobile_color_on_surface"
-                        android:textSize="20sp"
+                        android:textSize="24sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/mobile_you_account_sub"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:minHeight="40dp"
+                        android:gravity="center_vertical"
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:textColor="@color/mobile_color_on_surface_secondary"
@@ -249,9 +279,23 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:layout_marginHorizontal="20dp"
+                android:layout_marginHorizontal="16dp"
                 android:layout_marginBottom="8dp"
                 android:background="@color/mobile_color_divider" />
+
+            <!-- The update row, while there is an update. -->
+            <LinearLayout
+                android:id="@+id/mobile_you_update"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <!-- NEWTUBE(you-shelves): watched videos and playlists (YouShelves). -->
+            <LinearLayout
+                android:id="@+id/mobile_you_shelves"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
 
             <LinearLayout
                 android:id="@+id/mobile_you_rows"
@@ -361,6 +405,7 @@
         android:background="?attr/newtubeColorBackground"
         app:itemIconSize="24dp"
         app:itemIconTint="@color/mobile_bottom_nav_item"
+        app:itemBackground="@android:color/transparent"
         app:itemTextAppearanceActive="@style/MobileBottomNavText"
         app:itemTextAppearanceActiveBoldEnabled="false"
         app:itemTextAppearanceInactive="@style/MobileBottomNavText"

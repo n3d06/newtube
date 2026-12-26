@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SkeletonView: one item_video_row. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingTop="7dp"
+    android:paddingEnd="44dp"
+    android:paddingBottom="7dp">
+    <View
+        android:layout_width="@dimen/mobile_watch_related_thumb_width"
+        android:layout_height="@dimen/mobile_watch_related_thumb_height"
+        android:background="@drawable/bg_skeleton_thumbnail" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1">
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="14dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_skeleton_block" />
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="14dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="32dp"
+            android:background="@drawable/bg_skeleton_block" />
+        <View
+            android:layout_width="88dp"
+            android:layout_height="12dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_skeleton_block" />
+    </LinearLayout>
+</LinearLayout>

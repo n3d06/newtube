@@ -258,6 +258,8 @@ android {
     }
 
     sourceSets {
+        // Resources of this PC only (git-ignored), e.g. an own launcher icon: debug builds, never release.
+        debug.res.srcDir 'local-res'
         androidTest.java.srcDir '../sabr-media3/src/testSupport/java'
         // Optional, generated synthetic input for explicitly opted-in link comparisons.
         // Generate with tools/generate-sabr-comparison-fixtures.sh; never part of the app APK.

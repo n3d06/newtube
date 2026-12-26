@@ -15,7 +15,6 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.bumptech.glide.Glide;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.newtube.mobile.ui.common.ChannelAvatars;
 import com.newtube.mobile.ui.common.SubscribedChannels;
@@ -25,14 +24,15 @@ import java.util.List;
 
 /**
  * NEWTUBE(channel-row): the first row of the Subscriptions grid, like YouTube's: the subscribed
- * channels side by side, a dot on those with new videos, and "All". A tap narrows the feed to that
- * channel ("View channel" then opens its page), another tap widens it again. It scrolls away with
+ * channels side by side, a dot on those with new videos, and "All" below them. A tap narrows the feed to
+ * that channel, another tap widens it again; the row itself keeps its place and height. It scrolls away with
  * the cards.
  */
 final class SubscribedChannelsRow extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     /** Apart from {@link VideoCardAdapter}'s: both share the grid's pool. */
     static final int VIEW_TYPE = 100;
     private static final Object PAYLOAD_SELECTION = new Object();
+    private static final Object PAYLOAD_SEEN = new Object();
 
     interface OnChannelClick {
         void onClick(Channel channel);
@@ -40,13 +40,11 @@ final class SubscribedChannelsRow extends RecyclerView.Adapter<RecyclerView.View
 
     private final ChannelAdapter mChannels;
     private final Runnable mOnAll;
-    private final OnChannelClick mOnView;
     private boolean mShown;
     private boolean mHasAll;
 
-    SubscribedChannelsRow(OnChannelClick onChannel, OnChannelClick onView, Runnable onAll) {
+    SubscribedChannelsRow(OnChannelClick onChannel, Runnable onAll) {
         mChannels = new ChannelAdapter(onChannel);
-        mOnView = onView;
         mOnAll = onAll;
     }
 
@@ -57,9 +55,6 @@ final class SubscribedChannelsRow extends RecyclerView.Adapter<RecyclerView.View
         }
         mChannels.mSelected = channel;
         mChannels.notifyItemRangeChanged(0, mChannels.getItemCount(), PAYLOAD_SELECTION);
-        if (mShown) {
-            notifyItemChanged(0, PAYLOAD_SELECTION); // in place, without a change animation
-        }
     }
 
     /** Returns true when the row has just appeared. */
@@ -86,12 +81,6 @@ final class SubscribedChannelsRow extends RecyclerView.Adapter<RecyclerView.View
         return shown;
     }
 
-    /** The row without "View channel", which comes and goes. */
-    static int channelsHeight(@Nullable View row) {
-        View list = row != null ? row.findViewById(R.id.subscribed_channels_list) : null;
-        return list != null ? list.getHeight() : 0;
-    }
-
     @Override
     public int getItemCount() {
         return mShown ? 1 : 0;
@@ -112,19 +101,12 @@ final class SubscribedChannelsRow extends RecyclerView.Adapter<RecyclerView.View
         list.setItemAnimator(null);
         list.setAdapter(mChannels);
         row.findViewById(R.id.subscribed_channels_all).setOnClickListener(v -> mOnAll.run());
-        row.findViewById(R.id.subscribed_channels_view).setOnClickListener(v -> {
-            if (mChannels.mSelected != null) {
-                mOnView.onClick(mChannels.mSelected);
-            }
-        });
         return new RecyclerView.ViewHolder(row) { };
     }
 
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         holder.itemView.findViewById(R.id.subscribed_channels_all).setVisibility(mHasAll ? View.VISIBLE : View.GONE);
-        holder.itemView.findViewById(R.id.subscribed_channels_view)
-                .setVisibility(mChannels.mSelected != null ? View.VISIBLE : View.GONE);
     }
 
     private static final class ChannelAdapter extends ListAdapter<Channel, ChannelHolder> {
@@ -138,6 +120,13 @@ final class SubscribedChannelsRow extends RecyclerView.Adapter<RecyclerView.View
             public boolean areContentsTheSame(@NonNull Channel a, @NonNull Channel b) {
                 return a.hasNew == b.hasNew && a.name.equals(b.name)
                         && java.util.Objects.equals(a.avatarUrl, b.avatarUrl);
+            }
+
+            /** Only the dot goes when a channel is tapped: loading its avatar again blinked. */
+            @Override
+            public Object getChangePayload(@NonNull Channel a, @NonNull Channel b) {
+                return a.name.equals(b.name) && java.util.Objects.equals(a.avatarUrl, b.avatarUrl)
+                        ? PAYLOAD_SEEN : null;
             }
         };
 
@@ -174,6 +163,7 @@ final class SubscribedChannelsRow extends RecyclerView.Adapter<RecyclerView.View
             if (payloads.isEmpty()) {
                 onBindViewHolder(holder, position);
             } else {
+                holder.bindSeen(getItem(position));
                 bindSelection(holder, getItem(position));
             }
         }
@@ -201,17 +191,16 @@ final class SubscribedChannelsRow extends RecyclerView.Adapter<RecyclerView.View
         }
 
         void bind(Channel channel) {
-            Context context = itemView.getContext();
             mName.setText(channel.name);
+            bindSeen(channel);
+            ChannelAvatars.show(mAvatar, channel.avatarUrl);
+        }
+
+        void bindSeen(Channel channel) {
+            Context context = itemView.getContext();
             mDot.setVisibility(channel.hasNew ? View.VISIBLE : View.GONE);
             itemView.setContentDescription(channel.hasNew
                     ? context.getString(R.string.mobile_channel_new_videos, channel.name) : channel.name);
-            Glide.with(context.getApplicationContext())
-                    .load(ChannelAvatars.sized(channel.avatarUrl, mAvatar.getLayoutParams().width))
-                    .circleCrop()
-                    .placeholder(R.drawable.bg_card_avatar_placeholder)
-                    .error(R.drawable.bg_card_avatar_placeholder)
-                    .into(mAvatar);
         }
     }
 }

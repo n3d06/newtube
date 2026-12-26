@@ -40,7 +40,6 @@ import com.newtube.mobile.ui.browse.VideoCardAdapter;
 import com.newtube.mobile.ui.common.FilteredPageTopUp;
 import com.newtube.mobile.ui.common.MobileActivity;
 import com.newtube.mobile.ui.common.ShortsFilter;
-import com.newtube.mobile.ui.common.SkeletonReveal;
 import com.newtube.mobile.ui.playback.MiniPlayerBridge;
 import com.newtube.mobile.ui.playback.MobileMiniPlayerController;
 
@@ -99,7 +98,7 @@ public class MobileSearchActivity extends MobileActivity
     private RecyclerView mGrid;
     private GridLayoutManager mLayoutManager;
     private VideoCardAdapter mAdapter;
-    private com.newtube.mobile.ui.common.CardSkeletonView mSkeleton;
+    private com.newtube.mobile.ui.common.FeedSkeletonView mSkeleton;
     /** The presenter's loading state (showProgressBar), for a clear that lands mid-load. */
     private boolean mLoading;
     private View mSearchMessage;
@@ -517,7 +516,7 @@ public class MobileSearchActivity extends MobileActivity
     }
 
     /**
-     * NEWTUBE(shorts): called when loading stops (the spinner goes off). With its Shorts dropped
+     * NEWTUBE(shorts): called when loading stops (the skeleton goes off). With its Shorts dropped
      * the list may be too short to scroll, and then nothing would ever ask for the next page
      * ("shorts funny" kept 1 video of 135): fetch it now - only right after a page of this query
      * landed (not after a cancel or a failure) and within {@link FilteredPageTopUp}'s budget.
@@ -598,7 +597,9 @@ public class MobileSearchActivity extends MobileActivity
     @Override
     protected void onResume() {
         super.onResume();
-        mGrid.setVerticalScrollBarEnabled(!MainUIData.instance(this).isScrollbarHidden());
+
+        // Opened from the watch page (a hashtag): its video goes on in the mini player.
+        MiniPlayerBridge.completePendingNavigation();
 
         if (mPresenter != null) {
             mPresenter.onViewResumed();
@@ -636,7 +637,7 @@ public class MobileSearchActivity extends MobileActivity
     @Override
     protected void onDestroy() {
         MiniPlayerBridge.unregisterMiniHost(this);
-        mTornDown = true; // NEWTUBE(shorts): the teardown's spinner-off must not page on
+        mTornDown = true; // NEWTUBE(shorts): the teardown's skeleton-off must not page on
 
         if (mPresenter != null && mPresenter.getView() == this) {
             mPresenter.onViewDestroyed();
@@ -814,35 +815,12 @@ public class MobileSearchActivity extends MobileActivity
     }
 
     /**
-     * NEWTUBE(motion): the results' loading state - card ghosts under a shimmer where a spinner
-     * used to sit, only while the list is empty (a next page loads silently below the rows). They
-     * fade out over the first results, and go at once when none come (the message takes over).
+     * NEWTUBE(motion): the results' loading state - a skeleton, only while the list is empty (a next page loads silently below the rows). It
+     * fades out over the first results, and goes at once when none come (the message takes over).
      */
     private void setSkeletonVisible(boolean visible) {
-        if (visible) {
-            mSkeletonShows++;
-            mSkeleton.animate().cancel();
-            mSkeleton.setAlpha(1f);
-            mSkeleton.setVisibility(View.VISIBLE);
-            return;
-        }
-        if (mSkeleton.getVisibility() != View.VISIBLE) {
-            return;
-        }
-        mSkeleton.animate().cancel();
-        if (mVideos.isEmpty()) {
-            mSkeleton.setVisibility(View.GONE);
-            return;
-        }
-        int shows = mSkeletonShows;
-        SkeletonReveal.fadeOverCards(mSkeleton, mGrid, () -> shows == mSkeletonShows, () -> {
-            mSkeleton.setVisibility(View.GONE);
-            mSkeleton.setAlpha(1f);
-        });
+        mSkeleton.setLoading(visible, !mVideos.isEmpty(), mGrid);
     }
-
-    /** Counts skeleton shows, so a reveal waiting for its results yields to a newer search. */
-    private int mSkeletonShows;
 
     @Override
     public void clearSearch() {
@@ -895,7 +873,7 @@ public class MobileSearchActivity extends MobileActivity
                 return; // NEWTUBE(shorts): another page is on its way - still loading
             }
             mLoading = show;
-            if (show || mSkeleton.getVisibility() != View.VISIBLE) {
+            if (show || !mSkeleton.isLoading()) {
                 setSkeletonVisible(show && mVideos.isEmpty());
             } else {
                 // NEWTUBE(motion): results handed over right after "done" fade the skeleton out
@@ -913,7 +891,7 @@ public class MobileSearchActivity extends MobileActivity
                 mSearchMessage.setVisibility(View.GONE);
             } else if (mVideos.isEmpty() && mSubmittedQuery != null
                     && mSuggestions.getVisibility() != View.VISIBLE) {
-                // A failed load and a zero-result search both end exactly here (spinner off,
+                // A failed load and a zero-result search both end exactly here (skeleton off,
                 // grid empty); showLoadFailure, when the presenter reported an error, tells
                 // them apart. Without one the device's network decides: offline, or no results.
                 // Retry stays unless the search positively came back empty: a request that failed

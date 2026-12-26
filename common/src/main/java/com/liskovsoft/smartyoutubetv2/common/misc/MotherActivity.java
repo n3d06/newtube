@@ -200,6 +200,14 @@ public class MotherActivity extends FragmentActivity {
     }
 
     /**
+     * NEWTUBE(font-trim): a phone set to large text gets it a little smaller here (1.45 -> 1.36), so
+     * titles and counts are cut less often. The default size and smaller ones stay as they are.
+     */
+    static float trimFontScale(float system) {
+        return system > 1f ? 1f + (system - 1f) * 0.8f : system;
+    }
+
+    /**
      * NEWTUBE(system-density): the app used to replace every activity's DisplayMetrics with a TV
      * density (2.0 at 1920 px on the long side: 2.5 on a 2400 px phone, 2.525 on a Pixel 9), with
      * scaledDensity equal to it. That ignored the phone's font size and display size wherever the
@@ -215,15 +223,19 @@ public class MotherActivity extends FragmentActivity {
         int nightMode = sNightModeSource != null
                 ? sNightModeSource.getNightMode(base) : Configuration.UI_MODE_NIGHT_UNDEFINED;
 
-        if (!scaled && nightMode == Configuration.UI_MODE_NIGHT_UNDEFINED) {
+        float systemFont = base.getResources().getConfiguration().fontScale;
+        float font = trimFontScale(systemFont);
+        boolean trimmed = !Helpers.floatEquals(font, systemFont);
+
+        if (!scaled && !trimmed && nightMode == Configuration.UI_MODE_NIGHT_UNDEFINED) {
             return;
         }
 
-        // One override for both: applyOverrideConfiguration may only be called once per activity.
+        // One override for all: applyOverrideConfiguration may only be called once per activity.
         Configuration override = new Configuration();
         // Android 7's constructor sets fontScale to 1, which as an override would pin the text to
         // the default size whatever the system's font size (later versions leave it undefined).
-        override.fontScale = 0;
+        override.fontScale = trimmed ? font : 0;
         if (scaled) {
             override.densityDpi = Math.round(base.getResources().getConfiguration().densityDpi * uiScale);
         }

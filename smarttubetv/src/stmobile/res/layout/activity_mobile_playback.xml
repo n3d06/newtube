@@ -12,7 +12,7 @@
         NestedScrollView  @id/mobile_watch_scroll  - the YouTube-style content column.
             Portrait: fills the rest and scrolls. Landscape: GONE (immersive video only).
             Holds: title, views/date, actions row (Like/Dislike + counts, Share), channel row
-            (avatar + name + Subscribe), expandable description, and the related/up-next list.
+            (avatar + name + Subscribe), description row, and the related/up-next list.
 
   In landscape the content is hidden and the video area is match_parent, restoring the
   PLAYER POLISH immersive full-bleed video with only the custom controls.
@@ -656,7 +656,7 @@
             android:layout_height="match_parent"
             android:background="?attr/newtubeColorBackground"
             android:fillViewport="true"
-            android:scrollbars="vertical">
+            android:scrollbars="none">
 
             <LinearLayout
                 android:id="@+id/mobile_watch_content"
@@ -665,76 +665,82 @@
                 android:orientation="vertical"
                 android:paddingBottom="24dp">
 
-                <!-- Title -->
-                <TextView
-                    android:id="@+id/mobile_watch_title"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:paddingHorizontal="@dimen/mobile_watch_content_padding"
-                    android:ellipsize="end"
-                    android:fontFamily="sans-serif-medium"
-                    android:maxLines="3"
-                    android:textColor="@color/mobile_color_on_surface"
-                    android:textSize="18sp"
-                    tools:text="A great video title that may wrap across a couple of lines" />
-
-                <!-- views + date + expand-description affordance -->
+                <!-- The title and "@handle  views - date  more", a line each; both open the
+                     description sheet (DescriptionSheet), which has the whole title. -->
                 <LinearLayout
                     android:id="@+id/mobile_watch_meta_row"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="0dp"
                     android:background="?attr/selectableItemBackground"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
+                    android:orientation="vertical"
                     android:paddingHorizontal="@dimen/mobile_watch_content_padding"
-                    android:paddingVertical="12dp">
+                    android:paddingTop="14dp"
+                    android:paddingBottom="8dp">
 
                     <TextView
-                        android:id="@+id/mobile_watch_meta"
-                        android:layout_width="0dp"
+                        android:id="@+id/mobile_watch_title"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
                         android:maxLines="1"
-                        android:textColor="@color/mobile_color_on_surface_secondary"
-                        android:textSize="14sp"
-                        tools:text="1,234,567 views • Jan 1, 2026" />
+                        android:textColor="@color/mobile_color_on_surface"
+                        android:textSize="18sp"
+                        tools:text="A great video title that is cut at the end of the line" />
 
-                    <ImageView
-                        android:id="@+id/mobile_watch_expand"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:contentDescription="@string/mobile_watch_description"
-                        android:src="@drawable/ic_watch_expand" />
+                    <com.newtube.mobile.ui.playback.WatchLineLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp">
+
+                        <TextView
+                            android:id="@+id/mobile_watch_channel_name"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="10dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="@color/mobile_color_on_surface"
+                            android:textSize="14sp"
+                            tools:text="\@channel" />
+
+                        <com.newtube.mobile.ui.common.MetaTextView
+                            android:id="@+id/mobile_watch_meta"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="10dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="@color/mobile_color_on_surface_secondary"
+                            android:textSize="14sp"
+                            tools:text="1.2M views - 3 weeks ago" />
+
+                        <TextView
+                            android:id="@+id/mobile_watch_more"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:text="@string/mobile_watch_more"
+                            android:textColor="@color/mobile_color_on_surface"
+                            android:textSize="14sp" />
+
+                    </com.newtube.mobile.ui.playback.WatchLineLayout>
 
                 </LinearLayout>
 
-                <!-- Expandable description (collapsed by default) -->
-                <TextView
-                    android:id="@+id/mobile_watch_description"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:paddingHorizontal="@dimen/mobile_watch_content_padding"
-                    android:autoLink="web"
-                    android:textColor="@color/mobile_color_on_surface_secondary"
-                    android:textColorLink="@color/mobile_color_link"
-                    android:textSize="14sp"
-                    android:visibility="gone"
-                    tools:text="Video description text..."
-                    tools:visibility="visible" />
-
-                <!-- Actions row: segmented Like|Dislike pill (YouTube-style) + Share + Save.
+                <!-- Actions row: channel avatar, Subscribe / bell, segmented Like|Dislike pill, Share,
+                     Download, Save.
                      Scrolls horizontally like YouTube's, so a fourth pill (or a wide count) can't
                      push an action off a narrow screen. -->
-                <!-- NEWTUBE(touch): no top margin - the meta row above (48dp tall now) and the pills'
+                <!-- NEWTUBE(touch): no top margin - the meta row's padding above and the pills'
                      own 6dp inset hold the old spacing. -->
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
                 <HorizontalScrollView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="0dp"
                     android:overScrollMode="never"
                     android:scrollbars="none">
 
@@ -745,10 +751,66 @@
                     android:orientation="horizontal"
                     android:paddingHorizontal="@dimen/mobile_watch_content_padding">
 
+                    <!-- Opens the channel. 36dp round, in a 48dp tall touch target. -->
+                    <ImageView
+                        android:id="@+id/mobile_watch_avatar"
+                        android:layout_width="44dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/open_channel"
+                        android:paddingVertical="6dp"
+                        android:paddingEnd="8dp"
+                        android:src="@drawable/ic_watch_channel_placeholder" />
+
+                    <!-- "Subscribe"; once subscribed (activated) the bell, which opens its sheet. -->
+                    <LinearLayout
+                        android:id="@+id/mobile_watch_subscribe"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="@drawable/bg_watch_subscribe"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="0dp">
+
+                        <TextView
+                            android:id="@+id/mobile_watch_subscribe_label"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:maxLines="1"
+                            android:text="@string/mobile_watch_subscribe"
+                            android:textColor="@color/mobile_color_on_inverse_surface"
+                            android:textSize="14sp" />
+
+                        <ImageView
+                            android:id="@+id/mobile_watch_bell"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_channel_bell"
+                            android:tint="@color/mobile_color_on_surface"
+                            android:visibility="gone" />
+
+                        <ImageView
+                            android:id="@+id/mobile_watch_bell_chevron"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_marginStart="4dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_watch_expand"
+                            android:tint="@color/mobile_color_on_surface"
+                            android:visibility="gone" />
+
+                    </LinearLayout>
+
                     <!-- padding 0: an inset background otherwise becomes the view's padding. -->
                     <LinearLayout
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="48dp"
                         android:background="@drawable/mobile_watch_pill_bg_touch"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -757,7 +819,7 @@
                         <LinearLayout
                             android:id="@+id/mobile_watch_like"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
+                            android:layout_height="48dp"
                             android:background="@drawable/mobile_watch_segment_ripple"
                             android:clickable="true"
                             android:focusable="true"
@@ -765,7 +827,7 @@
                             android:orientation="horizontal"
                             android:paddingStart="14dp"
                             android:paddingEnd="12dp"
-                            android:paddingVertical="14dp">
+                            android:paddingVertical="0dp">
 
                             <ImageView
                                 android:id="@+id/mobile_watch_like_icon"
@@ -794,7 +856,7 @@
                         <LinearLayout
                             android:id="@+id/mobile_watch_dislike"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
+                            android:layout_height="48dp"
                             android:background="@drawable/mobile_watch_segment_ripple"
                             android:clickable="true"
                             android:focusable="true"
@@ -802,7 +864,7 @@
                             android:orientation="horizontal"
                             android:paddingStart="12dp"
                             android:paddingEnd="14dp"
-                            android:paddingVertical="14dp">
+                            android:paddingVertical="0dp">
 
                             <ImageView
                                 android:id="@+id/mobile_watch_dislike_icon"
@@ -828,29 +890,21 @@
                     <LinearLayout
                         android:id="@+id/mobile_watch_share"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="48dp"
                         android:layout_marginStart="8dp"
                         android:background="@drawable/mobile_watch_pill_bg_touch"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="12dp"
-                        android:paddingVertical="14dp">
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="0dp">
 
                         <ImageView
                             android:layout_width="20dp"
                             android:layout_height="20dp"
                             android:contentDescription="@string/mobile_watch_share"
                             android:src="@drawable/ic_watch_share" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:text="@string/mobile_watch_share"
-                            android:textColor="@color/mobile_color_on_surface"
-                            android:textSize="14sp" />
 
                     </LinearLayout>
 
@@ -859,15 +913,15 @@
                     <LinearLayout
                         android:id="@+id/mobile_watch_download"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="48dp"
                         android:layout_marginStart="8dp"
                         android:background="@drawable/mobile_watch_pill_bg_touch"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="12dp"
-                        android:paddingVertical="14dp">
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="0dp">
 
                         <ImageView
                             android:id="@+id/mobile_watch_download_icon"
@@ -892,15 +946,15 @@
                     <LinearLayout
                         android:id="@+id/mobile_watch_save"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="48dp"
                         android:layout_marginStart="8dp"
                         android:background="@drawable/mobile_watch_pill_bg_touch"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="12dp"
-                        android:paddingVertical="14dp">
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="0dp">
 
                         <ImageView
                             android:id="@+id/mobile_watch_save_icon"
@@ -925,134 +979,62 @@
 
                 </HorizontalScrollView>
 
-                <!-- Channel row: avatar + name/subs + Subscribe. Sections separate by
-                     whitespace, not hairline dividers (matches current YouTube).
-                     The row itself opens the channel page (Subscribe keeps its own click). -->
-                <LinearLayout
-                    android:id="@+id/mobile_watch_channel_row"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="0dp"
-                    android:background="?attr/selectableItemBackground"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="@dimen/mobile_watch_content_padding"
-                    android:paddingVertical="8dp">
+                <include layout="@layout/mobile_watch_actions_skeleton" />
 
-                    <ImageView
-                        android:id="@+id/mobile_watch_avatar"
-                        android:layout_width="@dimen/mobile_watch_avatar_size"
-                        android:layout_height="@dimen/mobile_watch_avatar_size"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_watch_channel_placeholder" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/mobile_watch_channel_name"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:fontFamily="sans-serif-medium"
-                            android:maxLines="1"
-                            android:textColor="@color/mobile_color_on_surface"
-                            android:textSize="15sp"
-                            tools:text="Channel name" />
-
-                        <TextView
-                            android:id="@+id/mobile_watch_subs"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:textColor="@color/mobile_color_on_surface_secondary"
-                            android:textSize="13sp"
-                            android:visibility="gone"
-                            tools:text="1.2M subscribers"
-                            tools:visibility="visible" />
-
-                    </LinearLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/mobile_watch_subscribe"
-                        style="@style/Widget.MaterialComponents.Button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:backgroundTint="@color/mobile_color_inverse_surface"
-                        android:fontFamily="sans-serif-medium"
-                        android:insetTop="4dp"
-                        android:insetBottom="4dp"
-                        android:letterSpacing="0"
-                        android:minHeight="48dp"
-                        android:paddingHorizontal="16dp"
-                        android:paddingVertical="0dp"
-                        android:text="@string/mobile_watch_subscribe"
-                        android:textAllCaps="false"
-                        android:textColor="@color/mobile_color_on_inverse_surface"
-                        android:textSize="14sp"
-                        app:cornerRadius="20dp" />
-
-                </LinearLayout>
+                </FrameLayout>
 
                 <!-- Comments entry: opens the comments panel over this page. Hidden until the loaded
                      metadata reports that comments are enabled (a non-null comments key).
-                     Rendered as a rounded surface card, like YouTube's comments teaser. -->
+                     A rounded card with a look-alike of the panel's own compose row; all of it is
+                     one button. -->
                 <LinearLayout
                     android:id="@+id/mobile_watch_comments_entry"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="@dimen/mobile_watch_content_padding"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="6dp"
                     android:background="@drawable/bg_watch_card"
                     android:clickable="true"
                     android:focusable="true"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="14dp"
-                    android:paddingVertical="13dp"
+                    android:orientation="vertical"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="10dp"
                     android:visibility="gone"
                     tools:visibility="visible">
 
-                    <ImageView
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_watch_comment" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:fontFamily="sans-serif-medium"
-                        android:text="@string/mobile_comments_entry"
-                        android:textColor="@color/mobile_color_on_surface"
-                        android:textSize="14sp" />
+                        android:baselineAligned="true"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="12dp">
 
-                    <!-- NEWTUBE(comments-panel): the total from the same /next ("1.8K"). -->
-                    <TextView
-                        android:id="@+id/mobile_watch_comments_count"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:layout_weight="1"
-                        android:fontFeatureSettings="tnum"
-                        android:maxLines="1"
-                        android:textColor="@color/mobile_color_on_surface_secondary"
-                        android:textSize="14sp"
-                        tools:text="1.8K" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="@string/mobile_comments_entry"
+                            android:textColor="@color/mobile_color_on_surface"
+                            android:textSize="15sp" />
 
-                    <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:contentDescription="@null"
-                        android:rotation="270"
-                        android:src="@drawable/ic_watch_expand" />
+                        <!-- NEWTUBE(comments-panel): the total from the same /next ("1.8K"). -->
+                        <TextView
+                            android:id="@+id/mobile_watch_comments_count"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:fontFeatureSettings="tnum"
+                            android:maxLines="1"
+                            android:textColor="@color/mobile_color_on_surface_secondary"
+                            android:textSize="14sp"
+                            tools:text="1.8K" />
+
+                    </LinearLayout>
+
+                    <include
+                        android:id="@+id/mobile_watch_compose"
+                        layout="@layout/item_mobile_comment_compose" />
 
                 </LinearLayout>
 
@@ -1175,6 +1157,7 @@
                     </LinearLayout>
 
                     <com.newtube.mobile.ui.dialog.MaxHeightRecyclerView
+                        android:scrollbars="none"
                         android:id="@+id/mobile_watch_queue_list"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -1197,16 +1180,21 @@
                     android:textSize="16sp"
                     android:fontFamily="sans-serif-medium" />
 
-                <include
-                    layout="@layout/mobile_watch_related_skeleton"
-                    android:visibility="gone" />
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
 
                 <androidx.recyclerview.widget.RecyclerView
+                    android:scrollbars="none"
                     android:id="@+id/mobile_watch_related"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:nestedScrollingEnabled="false"
-                    tools:listitem="@layout/item_mobile_related_video" />
+                    tools:listitem="@layout/item_video_card" />
+
+                <include layout="@layout/mobile_watch_related_skeleton" />
+
+                </FrameLayout>
 
             </LinearLayout>
 

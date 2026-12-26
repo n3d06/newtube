@@ -86,6 +86,7 @@ final class PhoneOnlyPrefs implements AppPrefs.ProfileChangeListener {
         if (!ui.isUploadsAutoLoadEnabled()) {
             ui.setUploadsAutoLoadEnabled(true);
         }
+        CardMenuMigration.useYouTubeOrder(ui); // here, not a one-shot: each profile has its own menu
         for (long item : OFF_MENU_ITEMS) {
             if (ui.isMenuItemEnabled(item)) {
                 ui.setMenuItemDisabled(item);

@@ -39,7 +39,6 @@ import java.util.List;
 @Config(sdk = 34, application = android.app.Application.class, qualifiers = "w393dp-h873dp-night-xxhdpi")
 public class SubscribedChannelsRowTest {
     private final List<Channel> opened = new ArrayList<>();
-    private final List<Channel> viewed = new ArrayList<>();
     private int allOpened;
     private Activity activity;
     private RecyclerView grid;
@@ -57,12 +56,9 @@ public class SubscribedChannelsRowTest {
                 + "{\"id\":\"UCd\",\"name\":\"Phê Phim\",\"new\":false},"
                 + "{\"id\":\"UCe\",\"name\":\"ATK\",\"new\":false},"
                 + "{\"id\":\"UCf\",\"name\":\"Ani-One\",\"new\":false}]");
-        row = new SubscribedChannelsRow(opened::add, viewed::add, () -> allOpened++);
+        row = new SubscribedChannelsRow(opened::add, () -> allOpened++);
         cards = new VideoCardAdapter(video -> { });
         grid = new RecyclerView(activity);
-        int pad = activity.getResources().getDimensionPixelSize(R.dimen.mobile_card_spacing);
-        grid.setPadding(pad, 0, pad, 0);
-        grid.setClipToPadding(false);
         grid.setItemAnimator(null);
         grid.setLayoutManager(new LinearLayoutManager(activity));
         grid.setAdapter(new ConcatAdapter(
@@ -89,10 +85,9 @@ public class SubscribedChannelsRowTest {
 
         assertEquals(2, grid.getChildCount());
         View channels = grid.getChildAt(0);
-        assertEquals(0, channels.getLeft()); // edge to edge, over the grid's padding
+        assertEquals(0, channels.getLeft()); // edge to edge
         assertEquals(grid.getWidth(), channels.getRight());
-        assertEquals(channels.getBottom(), grid.getChildAt(1).getTop()
-                - activity.getResources().getDimensionPixelSize(R.dimen.mobile_card_spacing), 1);
+        assertEquals(channels.getBottom(), grid.getChildAt(1).getTop());
 
         RecyclerView list = channels.findViewById(R.id.subscribed_channels_list);
         assertEquals(View.VISIBLE, dot(list, 0));
@@ -124,12 +119,10 @@ public class SubscribedChannelsRowTest {
     }
 
     @Test
-    public void theFilteredChannelStandsOutAndOffersItsPage() {
+    public void theFilteredChannelStandsOutAndTheRowKeepsItsHeight() {
         row.show(true, true);
         layout();
         RecyclerView list = grid.findViewById(R.id.subscribed_channels_list);
-        View viewChannel = grid.findViewById(R.id.subscribed_channels_view);
-        assertEquals(View.GONE, viewChannel.getVisibility());
         int height = grid.getChildAt(0).getHeight();
 
         list.getChildAt(1).performClick();
@@ -141,16 +134,12 @@ public class SubscribedChannelsRowTest {
         assertEquals(1, grid.getChildCount());
         assertEquals(View.VISIBLE, ring(list, 1));
         assertEquals(View.GONE, ring(list, 0));
-        assertEquals(height + activity.getResources().getDimensionPixelSize(R.dimen.mobile_channel_view_height),
-                grid.getChildAt(0).getHeight()); // what the skeleton leaves free
-        assertEquals(height, list.getHeight());
-        viewChannel.performClick();
-        assertEquals("UCb", viewed.get(0).toVideo().channelId);
+        assertEquals(height, grid.getChildAt(0).getHeight()); // the cards below do not move
 
         row.select(null);
         layout();
-        assertEquals(View.GONE, viewChannel.getVisibility());
         assertEquals(View.GONE, ring(list, 1));
+        assertEquals(height, grid.getChildAt(0).getHeight());
     }
 
     private static int ring(RecyclerView list, int index) {
